@@ -85,6 +85,11 @@ namespace MeowCursor
                 var toys = new Forms.ToolStripMenuItem(settings.L("ให้ของเล่น", "Give her a toy")); menu.Items.Add(toys);
                 foreach (var t in MainWindow.ToyList) { var name = t[0]; Item(toys.DropDownItems, settings.L(t[1], t[2]), false, delegate { overlay.Ask(name); }); }
                 if (settings.Character == "usagi") Item(menu.Items, settings.L("เต้นอู้อูนานายะฮ่า!", "U-una-na dance!"), false, delegate { overlay.Ask("dance"); });
+                if (settings.Character == "ditto")
+                {
+                    Item(menu.Items, settings.L("แปลงร่างเลย!", "Transform now!"), false, delegate { overlay.Ask("transform"); });
+                    Item(menu.Items, settings.L("กลับเป็นเมตามอน", "Back to Ditto"), false, delegate { overlay.Ask("revert"); });
+                }
                 Item(menu.Items, settings.L("เปิดเสียงแมว", "Sound"), settings.Sound, delegate { settings.Sound = !settings.Sound; });
                 menu.Items.Add(new Forms.ToolStripSeparator());
                 Item(menu.Items, settings.L("จุดเลเซอร์แดง", "Red laser dot"), settings.Laser, delegate { settings.Laser = true; });

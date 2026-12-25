@@ -126,5 +126,47 @@ namespace MeowCursor
             using (var f = new FontFamily("Segoe UI")) using (var p = new GraphicsPath())
             { p.AddString(s, f, (int)FontStyle.Bold, size * 1.6f, new PointF(x, y - size), StringFormat.GenericTypographic); Outlined(g, p, Color.FromArgb(92, 104, 140), size * .30f, al); }
         }
+
+        /// <summary>Organic asymmetric lavender sparkle poof when Ditto transforms! Staggered timings, ease-out, warm plum/lavender palette.</summary>
+        public static void DrawPoof(Graphics g, float p, float x, float y, float u)
+        {
+            if (p <= 0f || p >= 1f) return;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float cx = x, cy = y - .46f * u;
+            // Staggered organic teardrop/wisp petals radiating asymmetrically (never rigid circles exploding together!)
+            float[] angs = { -.35f, .52f, 1.38f, 2.28f, 3.10f, 4.15f, 5.20f };
+            float[] lags = { .00f, .06f, .02f, .09f, .04f, .08f, .01f };
+            float[] dists = { .56f, .44f, .62f, .48f, .58f, .46f, .52f };
+            for (int i = 0; i < angs.Length; i++)
+            {
+                float q = Math.Max(0f, Math.Min(1f, (p - lags[i]) / (1f - lags[i])));
+                if (q <= 0f || q >= 1f) continue;
+                float easeOut = 1f - (1f - q) * (1f - q) * (1f - q);
+                float al = q < .2f ? q / .2f : (1f - q) / .8f;
+                float r = (.10f + dists[i] * easeOut) * u;
+                float px = cx + (float)Math.Cos(angs[i]) * r, py = cy + (float)Math.Sin(angs[i]) * r * .72f;
+                float sz = (.09f * (1f - .55f * easeOut) + .03f * (float)Math.Sin(q * Math.PI)) * u;
+                using (var path = new GraphicsPath())
+                {
+                    if (i % 2 == 0)
+                    {
+                        // 4-point organic twinkle sparkle
+                        var pts = new PointF[8];
+                        for (int k = 0; k < 8; k++) { double a = angs[i] + q * 1.4 + k * Math.PI / 4; float rad = (k % 2 == 0 ? 1.35f : .34f) * sz; pts[k] = new PointF(px + (float)Math.Cos(a) * rad, py + (float)Math.Sin(a) * rad); }
+                        path.AddPolygon(pts);
+                        Outlined(g, path, Color.FromArgb(228, 178, 250), .028f * u, al);
+                    }
+                    else
+                    {
+                        // Curved lavender transform wisp
+                        float dx = (float)Math.Cos(angs[i]) * sz, dy = (float)Math.Sin(angs[i]) * sz;
+                        path.AddBezier(px - dx, py - dy, px - dy * .7f, py + dx * .7f, px + dy * .7f, py - dx * .7f, px + dx * 1.2f, py + dy * 1.2f);
+                        path.AddBezier(px + dx * 1.2f, py + dy * 1.2f, px + dy * .3f, py - dx * .3f, px - dy * .3f, py + dx * .3f, px - dx, py - dy);
+                        path.CloseFigure();
+                        Outlined(g, path, Color.FromArgb(182, 134, 232), .030f * u, al * .9f);
+                    }
+                }
+            }
+        }
     }
 }

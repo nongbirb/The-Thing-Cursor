@@ -61,7 +61,21 @@ namespace MeowCursor
                 new Coat("usagi", "อุซางิ", "Usagi", Pattern.Calico, 0xF9F1BE, 0xF9C6CE, 0x372218, 0x372218, false),
                 "กระโดดพุ่งสุดป่วน กางแขนไปข้างหลัง หูกระต่ายปลิวลม พร้อมสีหน้าอุซางิครบ 5 แบบ",
                 "Chaotic springy bunny bound with streaming ears and all 5 official Usagi expressions"),
+            new CharacterInfo("nyaoha", "เนียวฮะ", "Nyaoha", "nyaoha3d.bin", true,
+                new Coat("nyaoha", "เนียวฮะ", "Nyaoha", Pattern.Solid, 0xD5EFBF, 0x65B13C, 0x2A581B, 0xE04B8B, false),
+                "แมวใบไม้สุดน่ารัก วิ่งสี่ขาพริ้วเหมือนแมว พร้อมหน้ากากใบไม้และตาชมพูแวววาว",
+                "Playful grass kitten with agile cat movement, 4-petal leaf mask, and glossy pink eyes"),
+            new CharacterInfo("rowlet", "โมคุโร่", "Rowlet", "rowlet3d.bin", true,
+                new Coat("rowlet", "โมคุโร่", "Rowlet", Pattern.Solid, 0xEBC8A6, 0x25AC79, 0xE47C41, 0x2E2522, false),
+                "นกฮูกกลมเดินเตาะแตะ กางปีกเขียวมรกตบินไล่เมาส์ หมุนหัว 180 องศา และงีบสังเคราะห์แสง",
+                "Round owl orb that waddles, spreads emerald wings to fly, swivels its head 180°, and naps"),
+            new CharacterInfo("ditto", "เมตามอน", "Ditto", "ditto3d.bin", true,
+                new Coat("ditto", "เมตามอน", "Ditto", Pattern.Solid, 0xB68EE4, 0x986FD0, 0xF18377, 0x342118, false),
+                "เยลลี่ม่วงเด้งดึ๋งสไตล์ Pokopia แปลงร่างเป็นตัวละครอื่นที่ติ๊กเลือกไว้ได้ แต่ยังเป็นหน้าเมตามอน •‿•",
+                "Squishy Pokopia jelly that transforms into any checked character while keeping Ditto's •‿• face"),
         };
+
+        public static readonly string[] DittoTargets = { "cat", "chiikawa", "hachiware", "usagi", "nyaoha", "rowlet" };
 
         public static CharacterInfo Find(string id)
         {
@@ -76,12 +90,14 @@ namespace MeowCursor
         public int Volume = 50;                       // of her voice, 0-100
         public int Size = 88;                         // height of a standing cat in px at 100% scaling
         public string Character = "cat";
+        public HashSet<string> DittoForms = new HashSet<string>(CharacterInfo.DittoTargets);
         public Coat Coat = Coat.Presets[0].Clone();
 
         public const int MinSize = 48, MaxSize = 200;
         public bool IsCat { get { return Character == "cat"; } }
-        public Coat ActiveCoat { get { var info = CharacterInfo.Find(Character); return info.FixedCoat ?? Coat; } }
-        public Settings Clone() { var s = (Settings)MemberwiseClone(); s.Coat = Coat.Clone(); return s; }
+        public Coat ActiveCoat { get { return CoatFor(Character); } }
+        public Coat CoatFor(string id) { var info = CharacterInfo.Find(id); return info.FixedCoat ?? Coat; }
+        public Settings Clone() { var s = (Settings)MemberwiseClone(); s.Coat = Coat.Clone(); s.DittoForms = new HashSet<string>(DittoForms); return s; }
         public string L(string th, string en) { return Thai ? th : en; }
 
         public static string DefaultPath
@@ -89,9 +105,11 @@ namespace MeowCursor
 
         public string Serialize()
         {
+            var df = new List<string>();
+            foreach (var id in CharacterInfo.DittoTargets) if (DittoForms.Contains(id)) df.Add(id);
             return string.Join("\r\n", new[] {
                 "enabled=" + Enabled, "toys=" + Toys, "sound=" + Sound, "volume=" + Volume, "laser=" + Laser, "hideFullscreen=" + HideFullscreen, "thai=" + Thai, "size=" + Size,
-                "character=" + Character,
+                "character=" + Character, "dittoForms=" + string.Join(",", df.ToArray()),
                 "coat=" + Coat.Id, "pattern=" + Coat.Pattern, "base=" + Coat.Base.ToString("X6"), "mark=" + Coat.Mark.ToString("X6"),
                 "mark2=" + Coat.Mark2.ToString("X6"), "eye=" + Coat.Eye.ToString("X6"), "white=" + Coat.White });
         }
@@ -112,6 +130,15 @@ namespace MeowCursor
             if (d.TryGetValue("size", out v) && int.TryParse(v, out n)) s.Size = Math.Max(MinSize, Math.Min(MaxSize, n));
             if (d.TryGetValue("volume", out v) && int.TryParse(v, out n)) s.Volume = Math.Max(0, Math.Min(100, n));
             if (d.TryGetValue("character", out v)) s.Character = CharacterInfo.Find(v).Id;
+            if (d.TryGetValue("dittoForms", out v))
+            {
+                s.DittoForms.Clear();
+                foreach (var part in v.Split(','))
+                {
+                    var p2 = part.Trim();
+                    if (Array.IndexOf(CharacterInfo.DittoTargets, p2) >= 0) s.DittoForms.Add(p2);
+                }
+            }
             if (d.TryGetValue("coat", out v)) s.Coat.Id = v;
             if (d.TryGetValue("pattern", out v) && Enum.TryParse(v, out p) && Enum.IsDefined(typeof(Pattern), p)) s.Coat.Pattern = p;
             Hex(d, "base", ref s.Coat.Base); Hex(d, "mark", ref s.Coat.Mark); Hex(d, "mark2", ref s.Coat.Mark2); Hex(d, "eye", ref s.Coat.Eye);

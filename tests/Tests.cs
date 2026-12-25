@@ -115,6 +115,19 @@ namespace MeowCursor
                     Console.WriteLine("  {0} smoothness at 100 pictures/s: max bone move {1:0.000} units ({2})", info.Id, hop, what);
                     Check(hop < .16, info.Id + " moves smoothly, " + hop + " " + what);
                 }
+                // Verify Ditto Transform renders cleanly across all 6 target characters (Cat, Chiikawa, Hachiware, Usagi, Nyaoha, Rowlet)
+                foreach (var tid in CharacterInfo.DittoTargets)
+                {
+                    var tb = cast[tid]; var m = new Motion(tb); for (int i = 0; i < 20; i++) m.Preview(.05, "idle", 0, .2, 0);
+                    var coat = CharacterInfo.Find(tid).FixedCoat ?? Coat.Presets[1];
+                    var pic = studio.Draw(m, coat, 120, 0, 0, true); int solid = 0, edge = 0;
+                    for (int y = 0; y < pic.Height; y++) for (int x = 0; x < pic.Width; x++)
+                    {
+                        var bits = pic.GetPixel(x, y); if (bits.A == 255) solid++;
+                        if (bits.A > 250 && (x == 0 || y == 0 || x == pic.Width - 1 || y == pic.Height - 1)) edge++;
+                    }
+                    Check(solid > 2000 && edge == 0, "ditto transformed as " + tid + " draws cleanly (" + solid + ", edge " + edge + ")");
+                }
             }
         }
         static void Sounds()
@@ -190,8 +203,12 @@ namespace MeowCursor
         }
         static void Prefs()
         {
-            var s = new Settings { Toys = false, Sound = false, Volume = 15, Laser = false, Size = 120, Character = "usagi" }; s.Coat = Coat.Presets[4].Clone(); s.Coat.Eye = 0x123456; var b = Settings.Parse(s.Serialize());
-            Check(b.Serialize() == s.Serialize() && b.Character == "usagi", "settings survive a round trip"); Check(Settings.Parse("follow=False\nsize=90").Size == 90 && Settings.Parse("follow=False\nsize=90").Character == "cat", "version 1/2 settings still load"); Check(Settings.Parse("character=bogus").Character == "cat", "bad character is tamed"); Check(Settings.Parse("volume=900").Volume == 100, "bad volume is tamed"); Check(Settings.Parse("size=99999\nbase=zzz\n=\ngarbage\npattern=77").Size == Settings.MaxSize, "bad settings are tamed");
+            var s = new Settings { Toys = false, Sound = false, Volume = 15, Laser = false, Size = 120, Character = "ditto" };
+            s.DittoForms = new HashSet<string>(new[] { "cat", "rowlet", "usagi" });
+            s.Coat = Coat.Presets[4].Clone(); s.Coat.Eye = 0x123456; var b = Settings.Parse(s.Serialize());
+            Check(b.Serialize() == s.Serialize() && b.Character == "ditto" && b.DittoForms.Count == 3 && b.DittoForms.Contains("rowlet") && b.DittoForms.Contains("usagi") && !b.DittoForms.Contains("nyaoha"), "settings + dittoForms survive a round trip");
+            Check(Settings.Parse("follow=False\nsize=90").Size == 90 && Settings.Parse("follow=False\nsize=90").Character == "cat" && Settings.Parse("follow=False\nsize=90").DittoForms.Count == CharacterInfo.DittoTargets.Length, "version 1/2 settings still load with all ditto forms enabled");
+            Check(Settings.Parse("character=bogus").Character == "cat", "bad character is tamed"); Check(Settings.Parse("dittoForms=bogus,rowlet").DittoForms.Count == 1, "bad dittoForms are tamed"); Check(Settings.Parse("volume=900").Volume == 100, "bad volume is tamed"); Check(Settings.Parse("size=99999\nbase=zzz\n=\ngarbage\npattern=77").Size == Settings.MaxSize, "bad settings are tamed");
             foreach (var c in Coat.Presets) { double h, sv, v; MainWindow.ToHsv(c.Base, out h, out sv, out v); Check(h >= 0 && h < 1 && sv <= 1 && v <= 1, "hsv " + c.Id); }
         }
         static void Noise()

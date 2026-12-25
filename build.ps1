@@ -15,6 +15,8 @@ $refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.F
 $common = @('/nologo', '/noconfig', '/platform:x64', '/optimize+', '/warn:4', '/codepage:65001') + $refs + @(
     "/resource:$root\assets\cat3d.bin,cat3d.bin", "/resource:$root\assets\chiikawa3d.bin,chiikawa3d.bin",
     "/resource:$root\assets\hachiware3d.bin,hachiware3d.bin", "/resource:$root\assets\usagi3d.bin,usagi3d.bin",
+    "/resource:$root\assets\nyaoha3d.bin,nyaoha3d.bin", "/resource:$root\assets\rowlet3d.bin,rowlet3d.bin",
+    "/resource:$root\assets\ditto3d.bin,ditto3d.bin",
     "/resource:$root\assets\voice.bin,voice.bin", "/resource:$root\assets\app.ico,app.ico", "/resource:$root\src\MainWindow.xaml,MainWindow.xaml")
 $src = (Get-ChildItem "$root\src\*.cs").FullName
 

@@ -15,10 +15,72 @@ namespace MeowCursor
         {
             if (a[0] == "toys") { ToySheet(a[1]); return 0; }
             if (a[0] == "cast") { CastSheet(a[1]); return 0; }
+            if (a[0] == "pokemon") { PokemonSheet(a[1]); return 0; }
+            if (a[0] == "ditto_ui") { DittoUiShot(a[1]); return 0; }
             if (a[0] == "dance") { DanceSheet(a[1]); return 0; }
             var body = Body.FromResource(); var sp = new Studio(body);
             if (a[0] == "icon") Icon(body, sp, a[1]); else if (a[0] == "frames") Frames(body, sp, a[1]); else if (a[0] == "window") Window(a[1]); else Coats(body, sp, a[1]);
             return 0;
+        }
+        /// <summary>Live OpenGL proof sheet for Nyaoha, Rowlet, Ditto, and ALL 6 Ditto Transform disguises!</summary>
+        static void PokemonSheet(string path)
+        {
+            var cast = Body.LoadCast();
+            using (var sp = new Studio(cast["cat"]))
+            using (var b = new Bitmap(1920, 1440))
+            using (var g = Graphics.FromImage(b))
+            {
+                g.Clear(Color.FromArgb(217, 226, 220));
+                Action<string, int, int, string, double, double, bool, Coat> put = delegate(string id, int cx, int cy, string clip, double part, double ang, bool ditto, Coat coatOverride)
+                {
+                    var cb = cast[id]; var mo = Still(cb, clip, part, ang);
+                    var coat = coatOverride ?? CharacterInfo.Find(id).FixedCoat ?? Coat.Presets[1];
+                    var pic = sp.Draw(mo, coat, 165, 0, 0, ditto);
+                    g.DrawImageUnscaled(pic, cx - sp.AX, cy - sp.AY);
+                };
+
+                // Row 1: Nyaoha (Idle, Run, Happy/Purr, Sleep, Back 3/4)
+                put("nyaoha", 200,  280, "idle", 0.0,  0.22, false, null);
+                put("nyaoha", 560,  280, "run",  0.30, 0.45, false, null);
+                put("nyaoha", 920,  280, "purr", 0.30,-0.18, false, null);
+                put("nyaoha", 1280, 280, "meow", 0.55, 0.14, false, null);
+                put("nyaoha", 1640, 280, "idle", 0.0,  2.55, false, null);
+
+                // Row 2: Rowlet (Idle Orb, Flying Run w/ emerald wings, 180-deg Head-Turn Stare, Sleepy Orb, Back 3/4)
+                put("rowlet", 200,  640, "idle",  0.0,  0.20, false, null);
+                put("rowlet", 560,  640, "run",   0.25,-0.18, false, null);
+                put("rowlet", 920,  640, "stare", 0.45, 3.05, false, null);
+                put("rowlet", 1280, 640, "sleep", 0.25,-0.12, false, null);
+                put("rowlet", 1640, 640, "idle",  0.0,  2.65, false, null);
+
+                // Row 3: Ditto Pokopia Blob (Idle, Pokopia Coral Smile, Bouncy Run, Melted Puddle Sleep, Startle Stretch)
+                put("ditto", 200,  1000, "idle",    0.0,  0.10, false, null);
+                put("ditto", 560,  1000, "meow",    0.55,-0.10, false, null);
+                put("ditto", 920,  1000, "run",     0.25, 0.22, false, null);
+                put("ditto", 1280, 1000, "sleep",   0.25, 0.10, false, null);
+                put("ditto", 1640, 1000, "startle", 0.20,-0.08, false, null);
+
+                // Row 4: ALL 6 Ditto Transform Disguises ('• ‿ •' face on Cat, Chiikawa, Hachiware, Usagi, Nyaoha, Rowlet!)
+                put("cat",       175, 1360, "sit_loop", 0.0,  0.22, true, Coat.Presets[1]);
+                put("chiikawa",  485, 1360, "idle",     0.0,  0.18, true, null);
+                put("hachiware", 795, 1360, "idle",     0.0, -0.18, true, null);
+                put("usagi",    1105, 1360, "idle",     0.0,  0.16, true, null);
+                put("nyaoha",   1415, 1360, "idle",     0.0, -0.18, true, null);
+                put("rowlet",   1725, 1360, "idle",     0.0,  0.18, true, null);
+
+                b.Save(path, ImageFormat.Png);
+            }
+        }
+        /// <summary>Captures Settings window with Ditto selected showing all 7 characters and the 6 transform checkboxes.</summary>
+        static void DittoUiShot(string path)
+        {
+            var app = new System.Windows.Application();
+            var s = new Settings { Thai = false, Character = "ditto" };
+            var w = new MainWindow(s, Body.LoadCast(), delegate { }, delegate { });
+            w.Window.ShowActivated = false; w.Window.Show();
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(.8) };
+            t.Tick += delegate { w.SaveShot(path); app.Shutdown(); };
+            t.Start(); app.Run();
         }
         /// <summary>6-frame live OpenGL strip of Usagi's u-una-na-ya-ha dance.</summary>
         static void DanceSheet(string path)

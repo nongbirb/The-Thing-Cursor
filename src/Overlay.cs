@@ -46,13 +46,14 @@ namespace MeowCursor
     static class Scene
     {
         public static bool Boxed(Brain b) { return b.InBox && b.Toy != null && b.Toy.Kind == MeowCursor.Toy.Box; }
-        public static void Cat(Graphics g, Studio studio, Motion m, Coat coat, Brain b, double x, double y, float u)
+        public static void Cat(Graphics g, Studio studio, Motion m, Coat coat, Brain b, double x, double y, float u, bool dittoFace = false, float poof = 0f)
         {
             float ox = 0, oy = 0; bool boxed = Boxed(b); double cy = y + b.Sink * u; int ix = (int)Math.Floor(x), iy = (int)Math.Floor(cy);
             if (boxed) { ox = (float)(b.Toy.X - b.X); oy = (float)(b.Toy.Y - b.Y); if (b.Sink > 0) g.SetClip(new RectangleF((float)x - 4 * u, (float)y - 6 * u, 8 * u, 6 * u + oy)); }
-            var pic = studio.Draw(m, coat, u, x - ix, cy - iy); g.DrawImageUnscaled(pic, ix - studio.AX, iy - studio.AY);
+            var pic = studio.Draw(m, coat, u, x - ix, cy - iy, dittoFace); g.DrawImageUnscaled(pic, ix - studio.AX, iy - studio.AY);
             if (boxed) { g.ResetClip(); Toys.Draw(g, MeowCursor.Toy.Box, (float)x + ox, (float)y + oy, u, 0, true); }        // the front wall hides her legs
             if (Fx.Has(b.Name)) Fx.Draw(g, b.Name, b.T, b.Length, m, b.Clock, (float)x, (float)y, u);
+            if (poof > 0f && poof < 1f) Fx.DrawPoof(g, poof, (float)x, (float)y, u);
         }
         public static void Toy(Graphics g, ToyState t, float x, float y, float u)
         {
@@ -71,6 +72,7 @@ namespace MeowCursor
         volatile Settings settings; volatile bool quit; Thread thread;
         WndProc proc; readonly Layer cat = new Layer(), toy = new Layer(); readonly Voice voice = new Voice();
         bool ldown, rdown, mdown, lheld; int wheel; string error; double toyDrawn = -1, mouseAt = -9, typedAt = -1; uint lastInput; int toyStyle = -1; bool grabbed, dropped;
+        string dittoForm = "ditto"; double dittoNext = -1, poofAt = -9; readonly Random dittoRng = new Random();
         readonly Stopwatch clock = Stopwatch.StartNew(); readonly System.Collections.Concurrent.ConcurrentQueue<string> wishes = new System.Collections.Concurrent.ConcurrentQueue<string>();
         IntPtr busyA, busyB;
         public event Action ToggleRequested;
@@ -173,15 +175,35 @@ namespace MeowCursor
                 s.Typing = Typed(now);
                 s.LeftDown = ldown && !grabbed; s.RightDown = rdown; s.MiddleDown = mdown; s.LeftHeld = lheld; s.Wheel = wheel; s.Volume = volume.TakeChange();
                 ldown = rdown = mdown = false; wheel = 0;
-                string wish; if (wishes.TryDequeue(out wish)) brain.Ask(wish);
+                string wish; if (wishes.TryDequeue(out wish))
+                {
+                    if (wish == "transform" && st.Character == "ditto") DittoTransform(st, now, true);
+                    else if (wish == "revert" && st.Character == "ditto") { if (dittoForm != "ditto") { dittoForm = "ditto"; poofAt = now; } dittoNext = now + 22 + dittoRng.NextDouble() * 18; }
+                    else if (wish.StartsWith("ditto:") && st.Character == "ditto")
+                    {
+                        var tgt = wish.Substring(6);
+                        if (tgt == "ditto" || st.DittoForms.Contains(tgt)) { if (dittoForm != tgt) { dittoForm = tgt; poofAt = now; } dittoNext = now + 26 + dittoRng.NextDouble() * 20; }
+                    }
+                    else brain.Ask(wish);
+                }
                 if (grabbed) { brain.Hold(true); grabbed = false; }
                 if (dropped) { brain.Hold(false); dropped = false; }
                 double raw = Math.Min(.1, now - last); last = now; dt += (raw - dt) * (Math.Abs(raw - dt) < .3 * dt ? .06 : .5);      // even steps look smoother than a jittery clock
-                var wantBody = PickBody(st.Character); if (wantBody != body) { body = wantBody; motion.Use(body); brain.Use(body.Clips); }
+                // Ditto Transform gimmick: auto-transform among checked forms, revert if startled/dizzy or unchecked!
+                if (st.Character != "ditto") { dittoForm = "ditto"; dittoNext = -1; }
+                else
+                {
+                    if (dittoNext < 0) dittoNext = now + 12 + dittoRng.NextDouble() * 14;
+                    if (dittoForm != "ditto" && !st.DittoForms.Contains(dittoForm)) DittoTransform(st, now, false);
+                    else if (dittoForm != "ditto" && (brain.Name == "startle" || brain.Name == "dizzy")) { dittoForm = "ditto"; poofAt = now; dittoNext = now + 18 + dittoRng.NextDouble() * 18; }
+                    else if (now > dittoNext && st.DittoForms.Count > 0 && !brain.Asleep && !brain.InBox && brain.Doing != "chase") DittoTransform(st, now, false);
+                }
+                string activeId = st.Character == "ditto" ? dittoForm : st.Character;
+                var wantBody = PickBody(activeId); if (wantBody != body) { body = wantBody; motion.Use(body); brain.Use(body.Clips); }
                 float u = (float)(height / Body.Standing); brain.Step(dt, s); motion.Step(dt, brain, u);
                 foreach (var sound in brain.Sounds) voice.Play(sound); brain.Sounds.Clear(); voice.Purr(brain.Name == "purr");
 
-                DrawToy(u); DrawCat(st, u); Pictures++;
+                DrawToy(u); DrawCat(st, activeId, now, u); Pictures++;
                 if (now > topAt)                                          // stay above menus that opened later, toy just below the cat
                 {
                     topAt = now + .25; Native.SetWindowPos(cat.Hwnd, (IntPtr)(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x400);
@@ -202,10 +224,24 @@ namespace MeowCursor
             bool mouse = mouseAt > typedAt - .15; typedAt = -1; return !mouse;
         }
 
-        void DrawCat(Settings st, float u)
+        void DittoTransform(Settings st, double now, bool manual)
+        {
+            var pool = new List<string>();
+            foreach (var id in CharacterInfo.DittoTargets) if (st.DittoForms.Contains(id) && id != dittoForm) pool.Add(id);
+            string next = "ditto";
+            if (pool.Count > 0 && (manual || dittoForm == "ditto" || dittoRng.NextDouble() < 0.72))
+                next = pool[dittoRng.Next(pool.Count)];
+            else if (st.DittoForms.Count == 0) next = "ditto";
+            if (next != dittoForm) { dittoForm = next; poofAt = now; }
+            dittoNext = now + 22 + dittoRng.NextDouble() * 20;
+        }
+
+        void DrawCat(Settings st, string activeId, double now, float u)
         {
             cat.Fit((int)Math.Ceiling(1.5 * u) + 3, (int)Math.Ceiling(1.75 * u) + 3, (int)Math.Ceiling(.8 * u) + 3); cat.Gfx.Clear(Color.Transparent);
-            Scene.Cat(cat.Gfx, studio, motion, st.ActiveCoat, brain, cat.AX + brain.X - Math.Floor(brain.X), cat.AY + brain.Y - Math.Floor(brain.Y), u); cat.Put(brain.X, brain.Y, true, 255);
+            bool dittoFace = st.Character == "ditto" && activeId != "ditto";
+            float poof = (float)((now - poofAt) / .48);
+            Scene.Cat(cat.Gfx, studio, motion, st.CoatFor(activeId), brain, cat.AX + brain.X - Math.Floor(brain.X), cat.AY + brain.Y - Math.Floor(brain.Y), u, dittoFace, poof); cat.Put(brain.X, brain.Y, true, 255);
         }
 
         void DrawToy(float u)

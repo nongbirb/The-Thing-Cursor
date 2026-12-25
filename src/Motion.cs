@@ -78,7 +78,7 @@ namespace MeowCursor
             hwnd = Native.CreateWindowEx(0, "STATIC", "", unchecked((int)0x80000000), 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); dc = Native.GetDC(hwnd); rc = GL.Start(dc); current = this; cats[body] = new LiveCat(body); GL.GenFb(1, out fb);
         }
         /// <summary>fx, fy: fractions of a pixel, so even a slow walk glides.</summary>
-        public Bitmap Draw(Motion m, Coat coat, float u, double fx, double fy)
+        public Bitmap Draw(Motion m, Coat coat, float u, double fx, double fy, bool dittoFace = false)
         {
             if (current != this) { GL.wglMakeCurrent(dc, rc); current = this; }
             LiveCat cat; if (!cats.TryGetValue(m.Body, out cat)) cats[m.Body] = cat = new LiveCat(m.Body);
@@ -87,7 +87,7 @@ namespace MeowCursor
             {
                 Free(); w = side * 2; h = up + down; AX = side; AY = up; bits = Marshal.AllocHGlobal(w * h * 4); Picture = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, bits); LiveCat.Tex(ref tex, 0x8058, w, h, 0x1401, false, false); GL.BindFb(0x8D40, fb); GL.FbTexture(0x8D40, 0x8CE0, 0xDE1, tex, 0);
             }
-            GL.BindFb(0x8D40, fb); GL.glClearColor(0, 0, 0, 0); GL.glClear(0x4000); cat.Draw(m.Pose, m.Angle, coat, u, AX + fx, AY + fy, fb, h); GL.glReadPixels(0, 0, w, h, 0x80E1, 0x1401, bits); return Picture;
+            GL.BindFb(0x8D40, fb); GL.glClearColor(0, 0, 0, 0); GL.glClear(0x4000); cat.Draw(m.Pose, m.Angle, coat, u, AX + fx, AY + fy, fb, h, dittoFace); GL.glReadPixels(0, 0, w, h, 0x80E1, 0x1401, bits); return Picture;
         }
         void Free() { if (Picture == null) return; Picture.Dispose(); Picture = null; Marshal.FreeHGlobal(bits); }
         public void Dispose() { Free(); GL.wglMakeCurrent(IntPtr.Zero, IntPtr.Zero); current = null; GL.wglDeleteContext(rc); Native.ReleaseDC(hwnd, dc); Native.DestroyWindow(hwnd); }

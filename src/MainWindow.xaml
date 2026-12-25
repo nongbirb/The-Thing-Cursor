@@ -99,6 +99,15 @@
             <Border x:Name="CharNote" Background="{StaticResource Wash}" CornerRadius="12" Padding="14,11" Margin="0,4,10,0" Visibility="Collapsed">
               <TextBlock x:Name="CharNoteText" Style="{StaticResource Note}" Foreground="{StaticResource Ink}" FontSize="13"/>
             </Border>
+            <StackPanel x:Name="DittoPanel" Visibility="Collapsed" Margin="0,8,10,0">
+              <TextBlock Style="{StaticResource H}" Margin="0,12,0,8" Tag="ร่างที่เมตามอนแปลงร่างได้|Ditto transform forms"/>
+              <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10" Tag="ติ๊กเลือกตัวละครที่อยากให้เมตามอนสุ่มแปลงร่าง (หน้ายังคงเป็นเมตามอน •‿•)|Check which characters Ditto can transform into (always keeps Ditto's •‿• face)"/>
+              <UniformGrid x:Name="DittoChecks" Columns="3"/>
+              <WrapPanel Margin="0,12,0,0">
+                <Button x:Name="DittoNow" Style="{StaticResource Plain}" Margin="0,0,10,6" Padding="14,8" FontWeight="SemiBold" Tag="แปลงร่างเลย!|Transform now!"/>
+                <Button x:Name="DittoBack" Style="{StaticResource Plain}" Margin="0,0,10,6" Padding="14,8" Tag="กลับเป็นเมตามอน|Back to Ditto"/>
+              </WrapPanel>
+            </StackPanel>
             <StackPanel x:Name="CatCoatPanel">
               <TextBlock Style="{StaticResource H}" Tag="เลือกสีแมว|Pick a cat"/>
               <UniformGrid x:Name="Coats" Columns="5"/>
