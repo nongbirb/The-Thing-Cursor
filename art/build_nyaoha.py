@@ -337,22 +337,111 @@ def build_nyaoha():
         bpy.ops.object.convert(target='MESH'); eb_obj.select_set(False)
         bind_single(eb_obj, 'ear.' + k)
 
-    # ------------------------------------------------------------------ 4. Sculpted 3D Layered Leaf Collar (bound to 'head' right under chin -> stays 100% proud & visible in BOTH standing and sitting!)
-    collar_objs = []
-    for ang_deg, len_f, drop_z in [(-72, 0.94, 0.425), (-36, 1.02, 0.375), (0, 1.08, 0.348), (36, 1.02, 0.375), (72, 0.94, 0.425)]:
-        rad = math.radians(ang_deg); sx, cy = math.sin(rad), -math.cos(rad)
-        sp = [(sx*.095, -.220 + cy*.08, .512), (sx*.175*len_f, -.235 + cy*.170*len_f, .455),
-              (sx*.240*len_f, -.250 + cy*.230*len_f, drop_z + .028), (sx*.268*len_f, -.258 + cy*.248*len_f, drop_z)]
-        collar_objs.append(make_loft_petal(f'Col_{ang_deg}', sp, [.062, .076, .052, .009], [.028, .026, .018, .006],
-                                           M['NyaohaGreen'], segs_u=12, ref_vec=(0, -1, 0), subsurf=1))
-    for ang_deg, drop_z in [(-24, 0.438), (0, 0.410), (24, 0.438)]:
-        rad = math.radians(ang_deg); sx, cy = math.sin(rad), -math.cos(rad)
-        sp = [(sx*.045, -.270, .528), (sx*.085, -.315 + cy*.04, .482),
-              (sx*.115, -.335 + cy*.06, drop_z + .015), (sx*.130, -.342 + cy*.065, drop_z)]
-        collar_objs.append(make_loft_petal(f'CTuft_{ang_deg}', sp, [.046, .050, .030, .007], [.026, .024, .016, .006],
-                                           M['NyaohaMint'], segs_u=10, ref_vec=(0, -1, 0), subsurf=1))
-    for co in collar_objs:
-        bind_single(co, 'head')
+    # ------------------------------------------------------------------ 4. Continuous Smooth 360-deg Draped Botanical Leaf Capelet + Pale-Mint Center Chest Ruff!
+    # Built as ONE silky-smooth closed Subsurf bell-skirt draping naturally DOWN over the chest & shoulders
+    # (NEVER stiff sticks sticking forward out of the chin!), smoothly weighted to 'neck' (72%) + 'head' (28%)
+    # so it flows organically in standing, walking, running, AND sitting without disappearing or jutting out!
+    def build_capelet(name, mat, z_top, r_top_x, r_top_y, cy_center, phi_max, segs_u, segs_v, flare_fn, drop_fn, thick_top=0.018, thick_bot=0.008, closed_ring=True):
+        bm_c = bmesh.new()
+        outer_rings, inner_rings = [], []
+        n_u = segs_u if closed_ring else segs_u + 1
+        for iv in range(segs_v + 1):
+            v = iv / segs_v
+            # Smooth S-drape down over the shoulders/chest (gentle bell curve, NEVER flat horizontal!)
+            sv = math.sin(v * math.pi * 0.5)
+            th = thick_top * (1.0 - v) + thick_bot * v
+            ro, ri = [], []
+            for iu in range(n_u):
+                phi = (2.0 * math.pi * iu / segs_u) if closed_ring else (-phi_max + 2.0 * phi_max * iu / segs_u)
+                # phi = 0 is FRONT (-Y), +-pi/2 is SIDES (+-X), pi is BACK (+Y)
+                fl = flare_fn(phi)
+                dr = drop_fn(phi)
+                rx = r_top_x + fl * sv
+                ry = r_top_y + fl * sv
+                # Smooth downward drape curving gently inward at very tip so it hugs the chest plushly!
+                inward = -0.012 * (v ** 3)
+                sx_dir = math.sin(phi)
+                sy_dir = -math.cos(phi)
+                z = z_top - dr * (v ** 1.08)
+                x_out = sx_dir * (rx + inward + th * 0.5)
+                y_out = cy_center + sy_dir * (ry + inward + th * 0.5)
+                x_in  = sx_dir * max(0.02, rx + inward - th * 0.5)
+                y_in  = cy_center + sy_dir * max(0.02, ry + inward - th * 0.5)
+                ro.append(bm_c.verts.new(Vector((x_out, y_out, z))))
+                ri.append(bm_c.verts.new(Vector((x_in,  y_in,  z + th * 0.15))))
+            outer_rings.append(ro); inner_rings.append(ri)
+        u_pairs = [(i, (i + 1) % n_u) for i in range(segs_u)] if closed_ring else [(i, i + 1) for i in range(segs_u)]
+        for iv in range(segs_v):
+            for i0, i1 in u_pairs:
+                bm_c.faces.new((outer_rings[iv][i0], outer_rings[iv + 1][i0], outer_rings[iv + 1][i1], outer_rings[iv][i1]))
+                bm_c.faces.new((inner_rings[iv][i1], inner_rings[iv + 1][i1], inner_rings[iv + 1][i0], inner_rings[iv][i0]))
+        # Close top rim and soft scalloped bottom hem
+        for i0, i1 in u_pairs:
+            bm_c.faces.new((inner_rings[0][i0], outer_rings[0][i0], outer_rings[0][i1], inner_rings[0][i1]))
+            bm_c.faces.new((outer_rings[-1][i0], inner_rings[-1][i0], inner_rings[-1][i1], outer_rings[-1][i1]))
+        if not closed_ring:
+            for iv in range(segs_v):
+                bm_c.faces.new((inner_rings[iv][0], inner_rings[iv + 1][0], outer_rings[iv + 1][0], outer_rings[iv][0]))
+                bm_c.faces.new((outer_rings[iv][-1], outer_rings[iv + 1][-1], inner_rings[iv + 1][-1], inner_rings[iv][-1]))
+        bmesh.ops.recalc_face_normals(bm_c, faces=bm_c.faces)
+        me_c = bpy.data.meshes.new(name); bm_c.to_mesh(me_c); bm_c.free(); me_c.update()
+        o = link(bpy.data.objects.new(name, me_c)); o.data.materials.append(mat)
+        for p in me_c.polygons: p.use_smooth = True
+        m_sub = o.modifiers.new('Subsurf', 'SUBSURF'); m_sub.levels = 1; m_sub.render_levels = 1
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='Subsurf')
+        return o
+
+    # Lush 360-deg green leaf capelet: soft wide 5-petal scalloped hem across chest & shoulders, clean short nape rim in back!
+    def green_flare(phi):
+        front = max(0.0, math.cos(phi))
+        side  = abs(math.sin(phi))
+        # Subtle petal flare at the 5 soft leaf lobes — hugs chest smoothly (max front y ~ -0.365, well behind muzzle!)
+        petal = 0.016 * (0.5 + 0.5 * math.cos(5.0 * phi)) * (0.3 + 0.7 * front)
+        return 0.028 + 0.044 * front + 0.030 * side + petal
+
+    def green_drop(phi):
+        front = max(0.0, math.cos(phi))
+        # 5 lush organic rounded leaf scallops draping softly down the chest & over shoulders (longest center petal ~0.20 drop!)
+        petal = 0.064 * (0.5 + 0.5 * math.cos(5.0 * phi)) ** 1.35 * (0.30 + 0.70 * front)
+        return 0.062 + 0.105 * (front ** 1.05) + petal
+
+    cape_green = build_capelet(
+        'LeafCapelet', M['NyaohaGreen'],
+        z_top=0.514, r_top_x=0.148, r_top_y=0.156, cy_center=-0.168,
+        phi_max=math.pi, segs_u=48, segs_v=5,
+        flare_fn=green_flare, drop_fn=green_drop,
+        thick_top=0.020, thick_bot=0.011, closed_ring=True
+    )
+
+    # Soft overlapping 3-point pale-mint center chest tuft hugging smoothly on top of the green capelet!
+    def mint_flare(phi):
+        front = max(0.0, math.cos(phi))
+        return 0.052 + 0.036 * front
+
+    def mint_drop(phi):
+        # 3 soft pointed center fur scallops across front +-58 deg!
+        edge_taper = max(0.0, math.cos(phi * 1.55))
+        lobe = 0.036 * (0.5 + 0.5 * math.cos(5.5 * phi))
+        return (0.056 + 0.048 * edge_taper + lobe) * (0.35 + 0.65 * edge_taper)
+
+    cape_mint = build_capelet(
+        'MintChestTuft', M['NyaohaMint'],
+        z_top=0.520, r_top_x=0.156, r_top_y=0.170, cy_center=-0.172,
+        phi_max=math.radians(56), segs_u=22, segs_v=4,
+        flare_fn=mint_flare, drop_fn=mint_drop,
+        thick_top=0.016, thick_bot=0.008, closed_ring=False
+    )
+
+    # Smooth organic weighting across neck (58%) + head (42%): drapes proudly down the chest in BOTH sitting AND standing/side view!
+    for co in (cape_green, cape_mint):
+        vg_n = co.vertex_groups.new(name='neck')
+        vg_h = co.vertex_groups.new(name='head')
+        for v in co.data.vertices:
+            wh = float(np.clip((v.co.z - 0.30) / 0.24, 0.36, 0.50))
+            vg_h.add([v.index], wh, 'REPLACE')
+            vg_n.add([v.index], 1.0 - wh, 'REPLACE')
+        co.modifiers.new('Rig', 'ARMATURE').object = rig
+        all_objs.append(co)
 
     # ------------------------------------------------------------------ 5. Plump Fluffy Leaf Tail (smoothly weighted to tail1..tail6!)
     tail_obj = make_loft_petal('NyaohaTail', TAIL, TAIL_W, TAIL_T, M['NyaohaMint'], segs_u=14, ref_vec=(1, 0, 0), subsurf=1)

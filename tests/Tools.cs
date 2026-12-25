@@ -45,25 +45,25 @@ namespace MeowCursor
                     return mo;
                 };
 
-                // Row 1: Nyaoha sitting collar check (3/4 left, front, 3/4 right, idle)
+                // Row 1: Nyaoha capelet collar from ALL critical angles: Sit 3/4, Sit front, Stand SIDE (the beard test!), Walk 3/4
                 var ny = cast["nyaoha"];
                 putM("nyaoha", 220,  310, Still(ny, "sit_loop", 0.0, -0.55), -0.55);
                 putM("nyaoha", 640,  310, Still(ny, "sit_loop", 0.0,  0.00),  0.00);
-                putM("nyaoha", 1060, 310, Still(ny, "sit_loop", 0.0,  0.55),  0.55);
-                putM("nyaoha", 1460, 310, Still(ny, "idle",     0.0, -0.35), -0.35);
+                putM("nyaoha", 1060, 310, Still(ny, "idle",     0.0,  1.25),  1.25);
+                putM("nyaoha", 1460, 310, Still(ny, "walk",     0.25, 0.85),  0.85);
 
-                // Row 2: Rowlet beak + smooth wing unfold sequence (0% folded -> 33% -> 66% -> 100% flying!)
+                // Row 2: Rowlet 1-piece egg beak from ALL angles (Front, 3/4, Steep 3/4, Side) + Wing unfold!
                 var rw = cast["rowlet"];
-                putM("rowlet", 220,  720, Still(rw, "idle", 0.0, -0.55), -0.55);
-                putM("rowlet", 640,  720, blendWalkRun(rw, 0.33f), -0.30);
-                putM("rowlet", 1060, 720, blendWalkRun(rw, 0.66f), -0.25);
-                putM("rowlet", 1460, 720, Still(rw, "run", 0.25, -0.20), -0.20);
+                putM("rowlet", 220,  720, Still(rw, "idle", 0.0,  0.00),  0.00);
+                putM("rowlet", 640,  720, Still(rw, "idle", 0.0, -0.65), -0.65);
+                putM("rowlet", 1060, 720, Still(rw, "idle", 0.0, -1.15), -1.15);
+                putM("rowlet", 1460, 720, Still(rw, "run",  0.25, -0.35), -0.35);
 
-                // Row 3: Rowlet every previously-buggy pose (sleep, stretch, stalk/glare, 180-deg stare)
-                putM("rowlet", 220,  1130, Still(rw, "sleep",   0.25, -0.55), -0.55);
-                putM("rowlet", 640,  1130, Still(rw, "stretch", 0.50, -0.50), -0.50);
-                putM("rowlet", 1060, 1130, Still(rw, "stalk",   0.25, -0.45), -0.45);
-                putM("rowlet", 1460, 1130, Still(rw, "stare",   0.45,  3.05),  3.05);
+                // Row 3: Rowlet unfold mid-blend (45%), sleep, stretch, stalk/glare!
+                putM("rowlet", 220,  1130, blendWalkRun(rw, 0.45f), -0.35);
+                putM("rowlet", 640,  1130, Still(rw, "sleep",   0.25, -0.55), -0.55);
+                putM("rowlet", 1060, 1130, Still(rw, "stretch", 0.50, -0.50), -0.50);
+                putM("rowlet", 1460, 1130, Still(rw, "stalk",   0.25, -0.45), -0.45);
 
                 b.Save(path, ImageFormat.Png);
             }

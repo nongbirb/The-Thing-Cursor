@@ -297,19 +297,17 @@ def bones(p):
     hid = (None, None, (0.0001, 0.0001, 0.0001))
 
     # Smooth wing unfold/fold interpolation (NEVER pops! wopen=0 -> tucked SNUGLY flush against orb sides; wopen=1 -> wide spread flight!)
-    # Rest wing sweeps +28 deg up-out, so +104 deg roll + +26 deg yaw sweeps it cleanly down & back flush against the round orb!
-    f_l_roll =  104.0 * (1.0 - wo) + G('wLr')
-    f_r_roll = -104.0 * (1.0 - wo) + G('wRr')
-    f_l_yaw  =   26.0 * (1.0 - wo) + G('wLy')
-    f_r_yaw  =  -26.0 * (1.0 - wo) + G('wRy')
-    f_l_pit  =   10.0 * (1.0 - wo) + G('wLp')
-    f_r_pit  =   10.0 * (1.0 - wo) + G('wRp')
-    wsx = 0.50 + 0.50 * wo
-    wsy = 0.68 + 0.32 * wo
-    wsz = 0.72 + 0.28 * wo
-    # Emerald inner wing smoothly fans out from tucked scale 0.34 -> 1.00 (>0.30 so Body.Mix ALWAYS interpolates smoothly!)
+    f_l_roll =  98.0 * (1.0 - wo) + G('wLr')
+    f_r_roll = -98.0 * (1.0 - wo) + G('wRr')
+    f_l_yaw  =  18.0 * (1.0 - wo) + G('wLy')
+    f_r_yaw  = -18.0 * (1.0 - wo) + G('wRy')
+    f_l_pit  =   6.0 * (1.0 - wo) + G('wLp')
+    f_r_pit  =   6.0 * (1.0 - wo) + G('wRp')
+    wsx = 0.42 + 0.58 * wo
+    wsy = 0.66 + 0.34 * wo
+    wsz = 0.70 + 0.30 * wo
     ins = 0.34 + 0.66 * wo
-    in_tuck = 0.11 * (1.0 - wo)
+    in_tuck = 0.12 * (1.0 - wo)
 
     b = {
         'root': (Vector((G('bx'), G('by'), G('bz'))), rot(G('bp'), G('byaw'), G('br')), (G('bsx'), G('bsy'), G('bsz'))),
@@ -319,8 +317,8 @@ def bones(p):
         'tail': (None, rot(G('tp'), G('ty'), 0), None),
         'foot.L': (Vector((0, G('fLy'), G('fLz'))), rot(G('fLp'), 0, 0), None),
         'foot.R': (Vector((0, G('fRy'), G('fRz'))), rot(G('fRp'), 0, 0), None),
-        'wing.L': (Vector((-0.045 * (1.0 - wo), 0.04 * (1.0 - wo), -0.04 * (1.0 - wo))), rot(f_l_pit, f_l_yaw, f_l_roll), (wsx, wsy, wsz)),
-        'wing.R': (Vector(( 0.045 * (1.0 - wo), 0.04 * (1.0 - wo), -0.04 * (1.0 - wo))), rot(f_r_pit, f_r_yaw, f_r_roll), (wsx, wsy, wsz)),
+        'wing.L': (Vector((-0.065 * (1.0 - wo), 0.01 * (1.0 - wo), -0.05 * (1.0 - wo))), rot(f_l_pit, f_l_yaw, f_l_roll), (wsx, wsy, wsz)),
+        'wing.R': (Vector(( 0.065 * (1.0 - wo), 0.01 * (1.0 - wo), -0.05 * (1.0 - wo))), rot(f_r_pit, f_r_yaw, f_r_roll), (wsx, wsy, wsz)),
         'wing_in.L': (Vector((-in_tuck, 0.06 * (1.0 - wo), 0.0)), None, (ins, ins, ins)),
         'wing_in.R': (Vector(( in_tuck, 0.06 * (1.0 - wo), 0.0)), None, (ins, ins, ins)),
     }

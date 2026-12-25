@@ -28,6 +28,7 @@ KEY_LIGHT = Vector((-0.22, -0.62, 0.75)).normalized()
 MAT_ID = {
     'RowletTan':    0,
     'White':        5,
+    'BeakWhite':    5,
     'WarmInk':      6,
     'RowletPink':   15,
     'RowletMouth':  16,
@@ -36,7 +37,7 @@ MAT_ID = {
     'RowletOrange': 19,
     'RowletEyeLo':  20,
 }
-SHADED_MATS = {'RowletTan', 'RowletBelly', 'RowletGreen', 'RowletOrange'}
+SHADED_MATS = {'RowletTan', 'RowletBelly', 'RowletGreen', 'RowletOrange', 'BeakWhite'}
 
 def clear_scene():
     for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
@@ -128,6 +129,7 @@ def build_rowlet():
         'RowletMouth':  make_preview_mat('RowletMouth',  (0.585, 0.215, 0.325)),
         'WarmInk':      make_preview_mat('WarmInk',      (0.205, 0.130, 0.095)),
         'White':        make_preview_mat('White',        (1.0, 1.0, 1.0)),
+        'BeakWhite':    make_preview_mat('BeakWhite',    (0.99, 0.99, 0.99)),
     }
 
     # 100% rotationally symmetric around Z axis so 360-deg head swivel is mathematically flush!
@@ -339,48 +341,103 @@ def build_rowlet():
         build_stroke(f'EyeDz1_{k}', [(ex - 0.040, ez + 0.040), (ex + 0.040, ez - 0.040)], 0.0094, 'WarmInk', 'eyes_dizzy', 0.021)
         build_stroke(f'EyeDz2_{k}', [(ex - 0.040, ez - 0.040), (ex + 0.040, ez + 0.040)], 0.0094, 'WarmInk', 'eyes_dizzy', 0.021)
 
-    # ------------------------------------------------------------------ 6. Official Smooth Plump Egg-Shaped Owl Beak (exact match to 3D ref!)
-    # Smooth vertical egg sitting snugly on the face disc (NO pointy snout, NO jagged side triangle rim!)
-    def egg_beak_def(x, y, z):
-        # Smoothly rounded plump egg slightly narrower at top crown, softly flattened in front
-        t = z / 0.112
-        sx = 1.0 - 0.14 * max(0.0, t) ** 2 - 0.10 * max(0.0, -t) ** 2
-        return (x * sx, y, z)
+    # ------------------------------------------------------------------ 6. Official 1-Piece Smooth Analytic Egg-Shaped Owl Beak!
+    # Built mathematically as ONE continuous C-infinity smooth rounded egg dome split cleanly at the smile curve
+    # (70% white upper egg w/ soft plush 3D shading + 30% warm orange lower cup) — ZERO colliding spheres,
+    # ZERO raycast curve glitches, 100% spotless from front, 3/4, AND side profile!
+    BK_CZ, BK_RX, BK_RZ, BK_PROT = 0.602, 0.072, 0.114, 0.064
 
-    # Closed beak ('mouth_beak'): plump white upper egg + clearly visible warm orange lower crescent + vertical tip split!
-    ub = make_uv_sphere('BeakUp', (0, -0.355, 0.635), (0.074, 0.058, 0.098), M['White'], 32, 22, egg_beak_def)
-    lb = make_uv_sphere('BeakLo', (0, -0.354, 0.546), (0.068, 0.058, 0.066), M['RowletOrange'], 28, 18)
-    bind(ub, 'mouth_beak'); bind(lb, 'mouth_beak')
-    bpy.context.view_layer.update()
+    def orb_front_y(px, pz):
+        """Exact smooth analytical -Y surface of FaceDisc at (px, pz) — zero raycast stairsteps!"""
+        dz = pz - ORB_Z
+        k = 1.0 + 0.052 * math.exp(-((dz + 0.11) / 0.24) ** 2) - 0.04 * max(0.0, dz / ORB_RZ) ** 2
+        r_lat = (ORB_R + 0.005) * k * 1.005
+        nz_s = min(0.99, abs(dz) / ((ORB_RZ + 0.005) * 1.005))
+        r_slice = r_lat * math.sqrt(max(0.01, 1.0 - nz_s * nz_s))
+        y_orb = -math.sqrt(max(0.001, r_slice * r_slice - px * px))
+        return y_orb - 0.011  # sits flush on FaceDisc surface!
 
-    def beak_proj(pts2, targets, lift=0.003):
-        out3 = []
-        for px, pz in pts2:
-            best = None
-            for tgt in targets:
-                hit, loc, norm, _ = tgt.ray_cast(Vector((px, -1.2, pz)), Vector((0, 1, 0)))
-                if hit:
-                    pt = loc + norm * lift
-                    if best is None or pt.y < best.y: best = pt
-            out3.append(best if best is not None else Vector((px, -0.405, pz)))
-        return out3
+    def beak_pt(px, pz, extra_out=0.0):
+        """Exact 3D point on the continuous smooth egg dome!"""
+        # Slight graceful egg taper toward top crown
+        t_top = max(0.0, (pz - BK_CZ) / BK_RZ)
+        rx_eff = BK_RX * (1.0 - 0.12 * t_top * t_top)
+        rr = math.hypot(px / max(rx_eff, 1e-5), (pz - BK_CZ) / BK_RZ)
+        dome = math.sqrt(max(0.0, 1.0 - min(1.0, rr * rr)))
+        # Subtle plump softness (dome^0.88) so the beak reads chubby & rounded in 3/4 & side profile!
+        y = orb_front_y(px, pz) - BK_PROT * (dome ** 0.88) - extra_out
+        return Vector((px, y, pz))
 
-    # Delicate clean contour around the egg beak + crisp orange lower crescent seam + vertical tip split (exact official 3D look!)
-    egg_ring = oval_ring(0.0, 0.608, 0.074, 0.125, 0.0, 32)
-    curve_to_mesh('BeakEggRim', beak_proj(egg_ring, (ub, lb, cloak), 0.003), 0.0040, 'WarmInk', 'mouth_beak', closed=True)
-    b_mid = quad_sample((-0.068, 0.578), (0.0, 0.540), (0.068, 0.578), 14)
-    curve_to_mesh('BeakMidSeam', beak_proj(b_mid, (ub, lb), 0.0035), 0.0042, 'WarmInk', 'mouth_beak')
-    # Short vertical center split at lower tip of white upper beak (exact detail from official 3D Rowlet!)
-    b_tip = [(0.0, 0.592), (0.0, 0.556)]
-    curve_to_mesh('BeakSplit', beak_proj(b_tip, (ub,), 0.0035), 0.0038, 'WarmInk', 'mouth_beak')
+    def z_smile(u):
+        # Smooth curved smile seam meeting the exact oval corners at u = +-1 (70% white upper, 30% orange lower!)
+        return 0.554 + (BK_CZ - 0.554) * (u * u)
 
-    # Open-Beak HOOT ('mouth_open'): plump smooth white upper egg + cute berry/pink open mouth + rounded orange lower cup
-    ub_o = make_uv_sphere('BeakOpenUp', (0, -0.355, 0.644), (0.074, 0.056, 0.098), M['White'], 28, 18, egg_beak_def)
-    lb_o = make_uv_sphere('BeakOpenLo', (0, -0.352, 0.522), (0.062, 0.052, 0.048), M['RowletOrange'], 24, 14)
-    in_o = make_uv_sphere('BeakOpenIn', (0, -0.356, 0.568), (0.056, 0.044, 0.056), M['RowletMouth'], 20, 14)
-    tg_o = make_uv_sphere('BeakOpenTg', (0, -0.382, 0.544), (0.038, 0.026, 0.024), M['RowletPink'], 16, 12)
+    def build_beak_half(name, mat_name, is_upper, nu=24, nv=12):
+        bm_b = bmesh.new()
+        grid = []
+        for iv in range(nv + 1):
+            v = iv / nv  # 0 = smile seam, 1 = outer oval rim (top if is_upper else bottom)
+            row = []
+            for iu in range(nu + 1):
+                u = -1.0 + 2.0 * iu / nu
+                s_oval = math.sqrt(max(0.0, 1.0 - u * u))
+                z_edge = BK_CZ + (BK_RZ * s_oval if is_upper else -BK_RZ * s_oval)
+                z_m = z_smile(u)
+                pz = z_m + (z_edge - z_m) * v
+                t_top = max(0.0, (pz - BK_CZ) / BK_RZ)
+                rx_eff = BK_RX * (1.0 - 0.12 * t_top * t_top)
+                # Ensure u=+-1 and v=1 land strictly on the exact oval rim!
+                px = u * rx_eff
+                row.append(bm_b.verts.new(beak_pt(px, pz)))
+            grid.append(row)
+        for iv in range(nv):
+            for iu in range(nu):
+                a, b, c, d = grid[iv][iu], grid[iv][iu + 1], grid[iv + 1][iu + 1], grid[iv + 1][iu]
+                if is_upper: bm_b.faces.new((a, b, c, d))
+                else:        bm_b.faces.new((d, c, b, a))
+        bmesh.ops.remove_doubles(bm_b, verts=bm_b.verts, dist=1e-5)
+        bmesh.ops.recalc_face_normals(bm_b, faces=bm_b.faces)
+        me_b = bpy.data.meshes.new(name); bm_b.to_mesh(me_b); bm_b.free(); me_b.update()
+        o = link(bpy.data.objects.new(name, me_b)); o.data.materials.append(M[mat_name])
+        for p in me_b.polygons: p.use_smooth = True
+        return bind(o, 'mouth_beak')
+
+    build_beak_half('BeakWhiteUpper', 'BeakWhite',    True,  nu=26, nv=12)
+    build_beak_half('BeakOrangeLower','RowletOrange', False, nu=26, nv=10)
+
+    # 3 razor-sharp analytic curves built from the EXACT beak math (ZERO breaks, ZERO glitches from ANY angle!):
+    # 1) Outer base oval rim seated strictly on FaceDisc
+    rim_pts = []
+    for i in range(40):
+        ang = 2.0 * math.pi * i / 40.0
+        pz = BK_CZ + BK_RZ * math.sin(ang)
+        t_top = max(0.0, (pz - BK_CZ) / BK_RZ)
+        px = BK_RX * (1.0 - 0.12 * t_top * t_top) * math.cos(ang)
+        rim_pts.append(Vector((px, orb_front_y(px, pz) - 0.0025, pz)))
+    curve_to_mesh('BeakBaseRim', rim_pts, 0.0044, 'WarmInk', 'mouth_beak', closed=True)
+
+    # 2) Exact smile seam curve along the White/Orange equator on the 3D egg dome
+    sm_pts = []
+    for i in range(25):
+        u = -1.0 + 2.0 * i / 24.0
+        pz = z_smile(u)
+        sm_pts.append(beak_pt(u * BK_RX, pz, extra_out=0.0025))
+    curve_to_mesh('BeakSmileSeam', sm_pts, 0.0042, 'WarmInk', 'mouth_beak')
+
+    # 3) Iconic short vertical dark split at the bottom center of the white upper dome (exact official 3D detail!)
+    sp_pts = [beak_pt(0.0, 0.554 + (0.592 - 0.554) * i / 6.0, extra_out=0.0030) for i in range(7)]
+    curve_to_mesh('BeakTipSplit', sp_pts, 0.0038, 'WarmInk', 'mouth_beak')
+
+    # Open-Beak HOOT ('mouth_open'): smooth white upper dome lifted slightly + berry/pink open mouth + orange lower cup
+    ub_o = make_uv_sphere('BeakOpenUp', (0, -0.360, 0.648), (0.070, 0.056, 0.088), M['BeakWhite'], 26, 16)
+    lb_o = make_uv_sphere('BeakOpenLo', (0, -0.358, 0.520), (0.060, 0.052, 0.048), M['RowletOrange'], 22, 14)
+    in_o = make_uv_sphere('BeakOpenIn', (0, -0.362, 0.568), (0.054, 0.044, 0.056), M['RowletMouth'], 20, 14)
+    tg_o = make_uv_sphere('BeakOpenTg', (0, -0.388, 0.544), (0.036, 0.026, 0.024), M['RowletPink'], 16, 12)
     for o in (ub_o, lb_o, in_o, tg_o): bind(o, 'mouth_open')
-    curve_to_mesh('BeakOpenRim', beak_proj(quad_sample((-0.072, 0.586), (0.0, 0.774), (0.072, 0.586), 14), (ub_o, cloak), 0.003), 0.0040, 'WarmInk', 'mouth_open')
+    # Clean analytic rim around open beak
+    orim_pts = [Vector((0.070 * math.cos(a), orb_front_y(0.070 * math.cos(a), 0.602 + 0.125 * math.sin(a)) - 0.0025, 0.602 + 0.125 * math.sin(a)))
+                for a in (2.0 * math.pi * i / 32.0 for i in range(32))]
+    curve_to_mesh('BeakOpenRim', orim_pts, 0.0042, 'WarmInk', 'mouth_open', closed=True)
 
     # ------------------------------------------------------------------ 7. Export CAT3 Binary + Scrubbed .blend
     bones = [b.name for b in rig.data.bones if any(b.name in o.vertex_groups for o in all_objs)]
