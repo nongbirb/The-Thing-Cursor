@@ -48,6 +48,7 @@ namespace MeowCursor
             new[] { "lie_loop", "หมอบ", "Lie down", "ก่อนงีบ", "Before a nap" },
             new[] { "sleep", "หลับ", "Sleep", "งีบเมื่ออยากงีบ และหลับยาวเมื่อคุณไม่อยู่", "Naps when she likes, longer while you are away" },
             new[] { "wake", "ตื่น", "Wake up", "หลังงีบ หรือเมื่อเมาส์ขยับ", "After a nap, or when the mouse moves" },
+            new[] { "dance", "เต้นอู้อูนานายะฮ่า", "U-una-na dance", "ท่าเต้นเวลาว่างของอุซางิพร้อมเสียงร้อง", "Usagi's chaotic idle dance with voice" },
         };
         public static readonly string[][] ToyList =
         {
@@ -121,7 +122,8 @@ namespace MeowCursor
         public void Sync()
         {
             loading = true;
-            var wantBody = PickBody(s.Character); if (wantBody != body) { body = wantBody; motion.Use(body); }
+            var wantBody = PickBody(s.Character); if (wantBody != body) { body = wantBody; motion.Use(body); if (!body.Clips.ContainsKey(anim)) SetAnim("idle"); }
+            foreach (var kv in poseButtons) kv.Value.Visibility = body.Clips.ContainsKey(kv.Key) ? Visibility.Visible : Visibility.Collapsed;
             F<RadioButton>("Pat" + (int)s.Coat.Pattern).IsChecked = true;
             F<CheckBox>("White").IsChecked = s.Coat.White; F<CheckBox>("Enabled").IsChecked = s.Enabled; F<CheckBox>("HideFull").IsChecked = s.HideFullscreen; F<CheckBox>("AutoStart").IsChecked = Program.GetAutoStart();
             F<CheckBox>("Toys").IsChecked = s.Toys; F<CheckBox>("Sound").IsChecked = s.Sound; F<Slider>("Volume").Value = s.Volume; F<TextBlock>("VolumeText").Text = s.Volume + "%";

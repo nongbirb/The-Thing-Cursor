@@ -42,7 +42,7 @@ namespace MeowCursor
         public bool InBox; public double Sink;           // sitting in the box; how deep she ducks (art units)
         public readonly List<string> Sounds = new List<string>();     // emptied by whoever plays them
 
-        readonly Dictionary<string, Clip> anims; readonly Random rnd; readonly Queue<string> recent = new Queue<string>();
+        Dictionary<string, Clip> anims; readonly Random rnd; readonly Queue<string> recent = new Queue<string>();
         Senses s = new Senses(); IEnumerator<int> script; double dt, h = 88;
         double lastX, lastY, vx, vy, stillFor = 9, travel, ignored, userIdle, typedAgo = 99, catV, catX, catY, loopRate = 1;
         double rollLeft, rollSpeed, purrLeft, busyFor, dragDist, toyWait = 12, meowIn, quietFor = 99;
@@ -52,6 +52,7 @@ namespace MeowCursor
         double swing, swingSign, swingTime; readonly Queue<double[]> swings = new Queue<double[]>();
 
         public Brain(Dictionary<string, Clip> a, int seed) { anims = a; rnd = new Random(seed); meowIn = Rand(60, 180); }
+        public void Use(Dictionary<string, Clip> a) { anims = a; if (!anims.ContainsKey(Name)) { Name = "idle"; T = 0; Doing = ""; script = null; } }
         public int Frame { get { var a = anims[Name]; int f = (int)Math.Floor(T); return a.Loop ? ((f % a.Frames) + a.Frames) % a.Frames : Math.Max(0, Math.Min(f, a.Frames - 1)); } }
         public int Length { get { return anims[Name].Frames; } }
         public bool Asleep { get { return Name == "sleep" && (Toy == null || Toy.Kind == MeowCursor.Toy.Cushion && Toy.Pop >= 1 && !Toy.Leaving); } }
@@ -120,10 +121,11 @@ namespace MeowCursor
 
         void Start(string name, IEnumerable<int> body) { Doing = name; script = body.GetEnumerator(); ignored = 0; stubborn = false; }
 
-        /// <summary>The user interface asks for something: a toy's name or "meow".</summary>
+        /// <summary>The user interface asks for something: a toy's name, "meow", or "dance".</summary>
         public void Ask(string what)
         {
             Toy t; if (what == "meow") { Start("meow", MeowNow(true)); return; }
+            if (what == "dance" && anims.ContainsKey("dance")) { Start("dance", Dance()); return; }
             if (Enum.TryParse(what, out t)) { Toy = null; Start(what.ToLowerInvariant(), Play(t)); }
         }
 
@@ -136,6 +138,7 @@ namespace MeowCursor
             var list = new List<KeyValuePair<string, double>>(); Action<string, double> add = delegate(string n, double w) { if (!recent.Contains(n)) list.Add(new KeyValuePair<string, double>(n, w)); };
             add("wander", 24); add("zoomies", 4); add("sit", 8); add("groom", 10); add("scratch", 5); add("yawn", 6); add("loaf", 8); add("nap", 6); add("stretch", 5);
             add("tail", 5); add("belly", 6); add("sneeze", 3); add("startle", 2); add("stare", 6); add("visit", 8); add("hunt", 8);
+            if (anims.ContainsKey("dance")) add("dance", 16);
             if (s.Toys && Toy == null && toyWait < 0) { add("yarn", 11); add("mouse", 9); add("butterfly", 9); add("box", 9); add("cushion", 7); }
             double sum = 0, r; foreach (var p in list) sum += p.Value; r = rnd.NextDouble() * sum; string pick = list[list.Count - 1].Key;
             foreach (var p in list) if ((r -= p.Value) < 0) { pick = p.Key; break; }
@@ -163,8 +166,16 @@ namespace MeowCursor
                 case "stare": return Then(Turn(1, 7, 2, 6, 3), To(1), Hold("stare", Rand(4, 9)));
                 case "visit": return Visit();
                 case "hunt": return Hunt();
+                case "dance": return Dance();
                 default: return Play((Toy)Enum.Parse(typeof(Toy), n, true));
             }
+        }
+        IEnumerable<int> Dance()
+        {
+            foreach (int q in Turn(0, 1, 7)) yield return q;
+            Voice("dance", true);
+            foreach (int q in Once("dance")) yield return q;
+            foreach (int q in Hold("idle", .6)) yield return q;
         }
 
         // ------------------------------------------------------------------ building blocks

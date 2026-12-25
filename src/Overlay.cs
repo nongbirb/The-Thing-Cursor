@@ -150,7 +150,7 @@ namespace MeowCursor
                 var st = settings; double now = clock.Elapsed.TotalSeconds;
                 if (now > checkAt) { checkAt = now + .5; full = Fullscreen(); covered = st.HideFullscreen && full; }
                 bool show = st.Enabled && !covered;
-                Pointer.Laser = show && st.Laser; voice.Level = show && st.Sound && !full ? st.Volume : 0;
+                Pointer.Laser = show && st.Laser; voice.Character = st.Character; voice.Level = show && st.Sound && !full ? st.Volume : 0;
                 if (!show)
                 {
                     string gone; while (wishes.TryDequeue(out gone)) { } cat.Hide(); toy.Hide(); voice.Purr(false);
@@ -177,7 +177,7 @@ namespace MeowCursor
                 if (grabbed) { brain.Hold(true); grabbed = false; }
                 if (dropped) { brain.Hold(false); dropped = false; }
                 double raw = Math.Min(.1, now - last); last = now; dt += (raw - dt) * (Math.Abs(raw - dt) < .3 * dt ? .06 : .5);      // even steps look smoother than a jittery clock
-                var wantBody = PickBody(st.Character); if (wantBody != body) { body = wantBody; motion.Use(body); }
+                var wantBody = PickBody(st.Character); if (wantBody != body) { body = wantBody; motion.Use(body); brain.Use(body.Clips); }
                 float u = (float)(height / Body.Standing); brain.Step(dt, s); motion.Step(dt, brain, u);
                 foreach (var sound in brain.Sounds) voice.Play(sound); brain.Sounds.Clear(); voice.Purr(brain.Name == "purr");
 

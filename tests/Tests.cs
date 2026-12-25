@@ -102,6 +102,7 @@ namespace MeowCursor
                         {
                             if (i % 700 < 60) { r.S.X = Math.Max(0, Math.Min(1900, r.S.X + (seed % 2 == 0 ? 22 : -22) * (i / 700 % 2 == 0 ? 1 : -1))); r.S.Y = 500 + 200 * Math.Sin(i * .02); }
                             r.S.Typing = i % 90 == 0; if (i % 1800 == 900) r.B.Ask(MainWindow.ToyList[q.Next(5)][0]); r.S.LeftDown = i % 1100 == 90;
+                            if (info.Id == "usagi" && i == 2500) { r.B.Use(cb.Clips); r.B.Ask("dance"); }
                             r.B.Step(.01, r.S); r.B.Sounds.Clear(); Array.Copy(m.Pose, was, was.Length); m.Step(.01, r.B, u); if (i < 5) continue;
                             for (int b = 0; b < nb; b++)
                             {
@@ -118,7 +119,8 @@ namespace MeowCursor
         }
         static void Sounds()
         {
-            var v = new Voice(); var names = new List<string>(v.Names); foreach (var n in new[] { "meow", "mew", "yawn", "sneeze", "purr" }) Check(names.Contains(n), "voice has " + n);
+            var v = new Voice(); var names = new List<string>(v.Names);
+            foreach (var n in new[] { "meow", "mew", "yawn", "sneeze", "purr", "usagi:meow", "usagi:mew", "usagi:yawn", "usagi:sneeze", "usagi:dance" }) Check(names.Contains(n), "voice has " + n);
             using (var r = new System.IO.BinaryReader(typeof(Tests).Assembly.GetManifestResourceStream("voice.bin")))
                 for (int n = r.ReadUInt16(); n > 0; n--)
                 {

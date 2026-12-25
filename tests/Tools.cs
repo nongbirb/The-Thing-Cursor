@@ -15,9 +15,28 @@ namespace MeowCursor
         {
             if (a[0] == "toys") { ToySheet(a[1]); return 0; }
             if (a[0] == "cast") { CastSheet(a[1]); return 0; }
+            if (a[0] == "dance") { DanceSheet(a[1]); return 0; }
             var body = Body.FromResource(); var sp = new Studio(body);
             if (a[0] == "icon") Icon(body, sp, a[1]); else if (a[0] == "frames") Frames(body, sp, a[1]); else if (a[0] == "window") Window(a[1]); else Coats(body, sp, a[1]);
             return 0;
+        }
+        /// <summary>6-frame live OpenGL strip of Usagi's u-una-na-ya-ha dance.</summary>
+        static void DanceSheet(string path)
+        {
+            var us = Body.LoadCast()["usagi"]; var coat = CharacterInfo.Find("usagi").FixedCoat;
+            using (var sp = new Studio(us))
+            using (var b = new Bitmap(1620, 360))
+            using (var g = Graphics.FromImage(b))
+            {
+                g.Clear(Color.FromArgb(217, 226, 220));
+                double[] pts = { 0.08, 0.24, 0.42, 0.56, 0.72, 0.85 };
+                for (int i = 0; i < pts.Length; i++)
+                {
+                    var pic = sp.Draw(Still(us, "dance", pts[i], 0.0), coat, 160, 0, 0);
+                    g.DrawImageUnscaled(pic, 145 + i * 265 - sp.AX, 265 - sp.AY);
+                }
+                b.Save(path, ImageFormat.Png);
+            }
         }
         /// <summary>Live OpenGL proof sheet testing mid-run transitions, Hachiware front/back/tail, Usagi moving mouth, and both Chiikawa crying faces.</summary>
         static void CastSheet(string path)

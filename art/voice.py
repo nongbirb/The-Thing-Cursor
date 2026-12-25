@@ -46,12 +46,35 @@ def wav(x, peak, loop=False):
     x = x / np.abs(x).max() * peak; d = (x * 32767).astype('<i2').tobytes()
     return b'RIFF' + struct.pack('<I', 36 + len(d)) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 1, SR, SR * 2, 2, 16) + b'data' + struct.pack('<I', len(d)) + d
 
+def load_wav(relpath, max_sec=None):
+    with wave.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), relpath)) as w:
+        x = np.frombuffer(w.readframes(w.getnframes()), '<i2') / 32768.0
+    if max_sec is not None:
+        x = x[:int(max_sec * SR)]
+    nz = np.nonzero(np.abs(x) > 0.012)[0]
+    if len(nz) > 0:
+        x = x[max(0, nz[0] - 320):min(len(x), nz[-1] + 480)]
+    return x
+
 if __name__ == '__main__':
     S = [('meow', wav(meow(k), .8)) for k in (1, .95, 1.05, .98, 1.09)] + [('mew', wav(meow(k), .4)) for k in (1.16, 1.22)]
     S += [('yawn', wav(yawn(9), .5)), ('sneeze', wav(sneeze(10), .6)), ('purr', wav(purr(), .75, True))]
+    # Per-character voice packs (packed if present in art/voices/<char>/)
+    usagi_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'voices', 'usagi')
+    if os.path.isdir(usagi_dir):
+        S += [
+            ('usagi:meow',   wav(load_wav('voices/usagi/yaaaahaaaaa.wav'), .82)),
+            ('usagi:meow',   wav(load_wav('voices/usagi/haaaa.wav'), .82)),
+            ('usagi:meow',   wav(load_wav('voices/usagi/bryy.wav'), .78)),
+            ('usagi:mew',    wav(load_wav('voices/usagi/bryy.wav'), .72)),
+            ('usagi:mew',    wav(load_wav('voices/usagi/haaaa.wav'), .72)),
+            ('usagi:yawn',   wav(load_wav('voices/usagi/haaaa.wav'), .78)),
+            ('usagi:sneeze', wav(load_wav('voices/usagi/bryy.wav'), .78)),
+            ('usagi:dance',  wav(load_wav('voices/usagi/u_una_na_ya_ha.wav', max_sec=5.8), .82)),
+        ]
     with open(sys.argv[1], 'wb') as f:
         f.write(struct.pack('<H', len(S)))
         for name, w in S: f.write(bytes([len(name)]) + name.encode() + struct.pack('<I', len(w)) + w)
     if len(sys.argv) > 2:
-        for i, (name, w) in enumerate(S): open(os.path.join(sys.argv[2], f'{i}_{name}.wav'), 'wb').write(w)
+        for i, (name, w) in enumerate(S): open(os.path.join(sys.argv[2], f'{i}_{name.replace(":", "_")}.wav'), 'wb').write(w)
     print('VOICE', len(S), os.path.getsize(sys.argv[1]) // 1024, 'KB')

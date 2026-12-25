@@ -17,7 +17,8 @@ FPS = dict(
     idle=12, walk=24, run=24, sit=24, sit_loop=12, load=20, lie=20, lie_loop=10,
     sleep_in=18, sleep=12, wake=20, tap_l=30, tap_r=30, both=28, roll=30, dizzy=24,
     purr=16, stretch=20, meow=22, grab=18, groom=16, scratch=24, yawn=16, loaf=10,
-    stalk=24, pounce=26, leap=24, tail=22, belly=18, startle=22, sneeze=20, stare=12
+    stalk=24, pounce=26, leap=24, tail=22, belly=18, startle=22, sneeze=20, stare=12,
+    dance=24
 )
 
 FRAMES = dict(
@@ -27,7 +28,7 @@ FRAMES = dict(
     dizzy=(48, False), purr=(40, True), stretch=(34, False), meow=(24, False), grab=(16, True),
     groom=(40, True), scratch=(12, True), yawn=(26, False), loaf=(48, True), stalk=(12, True),
     pounce=(16, False), leap=(20, False), tail=(24, True), belly=(60, False), startle=(26, False),
-    sneeze=(22, False), stare=(48, True)
+    sneeze=(22, False), stare=(48, True), dance=(136, False)
 )
 
 # ------------------------------------------------------------------ pose algebra
@@ -653,6 +654,79 @@ def make_clips(char):
         p = breathe(SIT, t, char, 1, 0.65, mood)
         tilt = ease(t * 5) - ease((t - 0.75) * 5)
         return add(p, hr=18 * tilt, head=-8 * tilt, earp=6 * tilt, ear2p=10 * tilt)
+
+    # ---- USAGI'S ICONIC "U-UNA-NA-YA-HA" IDLE DANCE (5.67s, synced 1:1 to u_una_na_ya_ha.wav!)
+    if char == 'usagi':
+        @reg('dance')
+        def _(t):
+            # Continuous smooth blend envelope (0 -> 1 in first 0.25s, 1 -> 0 in last 0.40s) so entry/exit never hops!
+            env = ease(t / 0.05) * ease((1.0 - t) / 0.07)
+            sec = t * (136.0 / 24.0)   # 0.0 .. 5.67 seconds
+
+            # Phrase 1 (0.0..1.1s): "U-u-na..." bouncy hip-pops & cheeky alternating arm waves
+            # Phrase 2 (1.1..2.6s): "...na-u-na..." rapid energetic Pajama-Party arm thrusts & marching wiggle!
+            # Phrase 3 (2.6..4.0s): "...u-una-na..." joyful 360-degree idol spin + double bounce!
+            # Phrase 4 (4.0..5.67s): "...YA-HAA!!" crescendo wiggle hops -> big celebratory star-jump finale!
+            beat_hz = 2.6 if sec < 1.1 else (3.4 if sec < 4.0 else 4.0)
+            w = TAU * sec * beat_hz
+            s, c = sin(w), cos(w)
+            bounce = abs(sin(w * 0.5))
+
+            # Smooth 360-degree spin during Phrase 3 (2.65s -> 3.55s)
+            spin_q = ease((sec - 2.65) / 0.90)
+            yaw = 360.0 * spin_q
+
+            # Big "YA-HAA!" celebratory jump finale at 4.45s -> 5.15s
+            jump = bump(sec, 4.45, 5.15)
+            prep = bump(sec, 4.18, 4.50)
+
+            # Expressive arm choreography: alternating sharp playful thrusts -> spin flare -> both high overhead on "YA-HAA!"
+            alt_L = -88.0 + 48.0 * sin(w)
+            alt_R = -88.0 - 48.0 * sin(w)
+            # Blend smoothly into spin flare and big overhead YA-HAA arms
+            spin_flare = bump(sec, 2.55, 3.65)
+            armLp = alt_L * (1.0 - jump) + (-136.0) * jump
+            armRp = alt_R * (1.0 - jump) + (-136.0) * jump
+            armLr = (36.0 + 20.0 * c + 18.0 * spin_flare) * (1.0 - jump) + 34.0 * jump
+            armRr = (-36.0 - 20.0 * c - 18.0 * spin_flare) * (1.0 - jump) - 34.0 * jump
+
+            # Juicy squash & stretch: bounce on every beat, deep squash before jump, tall stretch at apex!
+            sq = (0.065 * (bounce - 0.45) - 0.11 * prep + 0.13 * jump) * env
+            sc = squash(sq)
+
+            bz = (0.048 * bounce - 0.055 * prep + 0.165 * jump) * env
+            br = (14.5 * s * (1.0 - 0.5 * jump)) * env
+            bx = (0.026 * s * (1.0 - 0.6 * jump)) * env
+            bp = (8.0 * c - 14.0 * jump + 12.0 * prep) * env
+            hr = (-10.0 * sin(w - 0.55)) * env
+            hy = (12.0 * sin(w * 0.5 - 0.3) * (1.0 - spin_flare)) * env
+            head_p = (-6.0 * c - 12.0 * jump) * env
+
+            # Marching stubby legs + joyful air kick during jump
+            legLp = (38.0 * s * (1.0 - jump) + 36.0 * jump) * env
+            legRp = (-38.0 * s * (1.0 - jump) + 36.0 * jump) * env
+
+            # 2-bone floppy bunny ears whipping with juicy follow-through lag!
+            earp = (10.0 + 18.0 * sin(w - 0.7) + 18.0 * jump + 16.0 * spin_flare) * env
+            ear2p = (14.0 + 24.0 * sin(w - 1.35) + 22.0 * jump + 20.0 * spin_flare) * env
+            earLt = (10.0 * sin(w - 0.5)) * env
+            earRt = (-10.0 * sin(w - 0.5)) * env
+
+            # Alternate cheekily between "YAHA!" open shout (on energetic peaks / finale) and cheeky side-tongue blep!
+            if sec < 0.25 or sec > 5.35:
+                mood = 'def'
+            elif sec > 4.25 or (1.2 < sec < 2.2 and sin(w * 0.5) > 0.2) or (2.7 < sec < 3.5):
+                mood = 'joy'      # Official #2 Top-Right: open "YAHA!" shout!
+            else:
+                mood = 'happy'    # Official #3 Center: cheeky tilted side-tongue blep!
+
+            return P(STAND, **expr_for(char, mood), **sc,
+                     bx=bx, bz=bz, bp=bp, br=br, yaw=yaw,
+                     head=head_p, hr=hr, hy=hy,
+                     armLp=armLp * env, armRp=armRp * env, armLr=armLr * env, armRr=armRr * env,
+                     legLp=legLp, legRp=legRp,
+                     earp=earp, ear2p=ear2p, earLt=earLt, earRt=earRt,
+                     ts=16.0 * sin(w - 0.8) * env)
 
     return C
 

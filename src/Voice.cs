@@ -11,7 +11,7 @@ namespace MeowCursor
     {
         // how many versions of each sound assets/voice.bin holds is found out when it is read
         readonly Dictionary<string, List<byte[]>> sounds = new Dictionary<string, List<byte[]>>(); readonly Random rnd = new Random(); readonly Dictionary<string, int> lastPick = new Dictionary<string, int>();
-        readonly object gate = new object(); string next; bool purr, quit; int level = 60; GCHandle pin;
+        readonly object gate = new object(); string next, character = "cat"; bool purr, quit; int level = 60; GCHandle pin;
 
         public Voice()
         {
@@ -21,6 +21,7 @@ namespace MeowCursor
         public IEnumerable<string> Names { get { return sounds.Keys; } }
         /// <summary>0 is silent, 100 is loud.</summary>
         public int Level { set { lock (gate) { if (level == value) return; level = value; Monitor.Pulse(gate); } } }
+        public string Character { set { string v = value ?? "cat"; lock (gate) { if (character == v) return; character = v; Monitor.Pulse(gate); } } }
         public void Play(string name) { lock (gate) { if (level > 0) { next = name; Monitor.Pulse(gate); } } }
         public void Purr(bool on) { lock (gate) { if (purr != on) { purr = on; Monitor.Pulse(gate); } } }
         public void Start() { new Thread(Run) { IsBackground = true, Name = "voice" }.Start(); }
@@ -31,9 +32,13 @@ namespace MeowCursor
             int purring = 0;                                    // the loudness the purr is looping at
             while (true)
             {
-                string play; int at; bool loop;
-                lock (gate) { while (!quit && next == null && (purr && level > 0 ? level : 0) == purring) Monitor.Wait(gate); if (quit) break; play = next; next = null; at = level; loop = purr && at > 0; }
-                if (play != null && at > 0) { Send(Pick(play), at, false); purring = loop ? purring : 0; if (loop) { Thread.Sleep(700); purring = 0; } }
+                string play, ch; int at; bool loop;
+                lock (gate) { while (!quit && next == null && (purr && character == "cat" && level > 0 ? level : 0) == purring) Monitor.Wait(gate); if (quit) break; play = next; next = null; ch = character; at = level; loop = purr && ch == "cat" && at > 0; }
+                if (play != null && at > 0)
+                {
+                    var wav = Pick(ch == "cat" ? play : ch + ":" + play);
+                    if (wav != null) { Send(wav, at, false); purring = loop ? purring : 0; if (loop) { Thread.Sleep(700); purring = 0; } }
+                }
                 else if (loop) { Send(sounds["purr"][0], at, true); purring = at; }
                 else { Send(null, 0, false); purring = 0; }
             }
