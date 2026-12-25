@@ -101,20 +101,21 @@ def expr_for(char, mood):
     """Maps semantic mood -> (eye_name, mouth_name) using each character's exact approved expressions!"""
     if char == 'chiikawa':
         table = {
-            'def':     ('def',   'def'),
-            'calm':    ('def',   'closed'),
-            'happy':   ('happy', 'closed'),
-            'joy':     ('happy', 'def'),
-            'cry':     ('cry',   'cry'),
-            'panic':   ('panic', 'gasp'),
-            'shock':   ('panic', 'gasp'),
-            'yawn':    ('shut',  'gasp'),
-            'sleep':   ('shut',  'closed'),
-            'drowsy':  ('shut',  'closed'),
-            'dizzy':   ('cry',   'cry'),
-            'sneeze':  ('cry',   'gasp'),
-            'run':     ('cry',   'gasp'),
-            'talk':    ('happy', 'def'),
+            'def':     ('def',    'def'),
+            'calm':    ('def',    'closed'),
+            'happy':   ('happy',  'closed'),
+            'joy':     ('happy',  'def'),
+            'cry':     ('cry',    'cry'),       # Ref #1: trembling wiggly brows ~ || ~ + wavy white tear puddles + pinched frown!
+            'teary':   ('teary',  'closed'),    # Ref #2: glossy watery eyes + clean white U teardrops + cute w + chin!
+            'panic':   ('panic',  'gasp'),
+            'shock':   ('cry',    'cry'),
+            'yawn':    ('shut',   'gasp'),
+            'sleep':   ('shut',   'closed'),
+            'drowsy':  ('shut',   'closed'),
+            'dizzy':   ('cry',    'cry'),
+            'sneeze':  ('teary',  'gasp'),
+            'run':     ('teary',  'closed'),    # Ref #2 adorable teary-eyed rapid waddle!
+            'talk':    ('happy',  'def'),
         }
     elif char == 'hachiware':
         table = {
@@ -697,8 +698,9 @@ def apply_pose(rig, char, p, eye_bones, mouth_bones, has_ear2=False, tail_count=
         bend = G('tb') if i == 1 else G('tb') * 0.4
         b['tail%d' % i] = (None, rot(bend, sway, 0), None)
 
-    # Expression switcher: active face bone at scale (1,1,open), inactive tucked smoothly inside head!
-    hid = (Vector((0, 0.24, 0)), None, (0.01, 0.01, 0.01))
+    # Expression switcher: keep inactive bones at loc=(0,0,0) (locked to head surface!) with tiny scale (0.0001)
+    # so blending walk<->run never buries the active face inside the skull!
+    hid = (None, None, (0.0001, 0.0001, 0.0001))
     act_eye = 'eyes_' + G('eye')
     act_mouth = 'mouth_' + G('mouth')
     op = max(0.06, float(G('open')))

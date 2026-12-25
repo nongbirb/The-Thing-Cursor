@@ -69,7 +69,14 @@ namespace MeowCursor
             if (k <= 0) return;
             for (int o = 0; o < pose.Length; o += 10)
             {
-                int q = at + o; for (int i = 0; i < 3; i++) { pose[o + i] += (to[q + i] - pose[o + i]) * k; pose[o + 7 + i] += (to[q + 7 + i] - pose[o + 7 + i]) * k; }
+                int q = at + o;
+                bool swap = (pose[o + 7] < .3f) != (to[q + 7] < .3f);
+                for (int i = 0; i < 3; i++)
+                {
+                    pose[o + i] += (to[q + i] - pose[o + i]) * k;
+                    if (swap) { if (k >= .5f) pose[o + 7 + i] = to[q + 7 + i]; }
+                    else pose[o + 7 + i] += (to[q + 7 + i] - pose[o + 7 + i]) * k;
+                }
                 float dot = 0; for (int i = 3; i < 7; i++) dot += pose[o + i] * to[q + i]; float s = dot < 0 ? -k : k, len = 0;
                 for (int i = 3; i < 7; i++) { pose[o + i] = pose[o + i] * (1 - k) + to[q + i] * s; len += pose[o + i] * pose[o + i]; }
                 len = 1 / (float)Math.Sqrt(Math.Max(len, 1e-9)); for (int i = 3; i < 7; i++) pose[o + i] *= len;

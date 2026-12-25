@@ -19,7 +19,7 @@ namespace MeowCursor
             if (a[0] == "icon") Icon(body, sp, a[1]); else if (a[0] == "frames") Frames(body, sp, a[1]); else if (a[0] == "window") Window(a[1]); else Coats(body, sp, a[1]);
             return 0;
         }
-        /// <summary>Live OpenGL proof sheet of Chiikawa, Hachiware, and Usagi (idle, unique run poses, and all 5 Usagi faces).</summary>
+        /// <summary>Live OpenGL proof sheet testing mid-run transitions, Hachiware front/back/tail, Usagi moving mouth, and both Chiikawa crying faces.</summary>
         static void CastSheet(string path)
         {
             var cast = Body.LoadCast();
@@ -28,29 +28,43 @@ namespace MeowCursor
             using (var g = Graphics.FromImage(b))
             {
                 g.Clear(Color.FromArgb(217, 226, 220));
-                string[] ids = { "chiikawa", "hachiware", "usagi" };
-                // Row 1: Idle, Run (mid-stride), Happy/Purr, Special expression, Teary/Panic
-                string[][] clips = {
-                    new[] { "idle", "run", "purr", "startle", "load" },
-                    new[] { "idle", "run", "meow", "purr",    "startle" },
-                    new[] { "idle", "run", "purr", "startle", "yawn" }, // Usagi's 5 official faces: pout, yaha, blep, blank, teary!
-                };
-                double[][] parts = {
-                    new[] { 0.0, 0.25, 0.05, 0.35, 0.2 },
-                    new[] { 0.0, 0.25, 0.45, 0.05, 0.35 },
-                    new[] { 0.0, 0.50, 0.02, 0.35, 0.50 },
-                };
-                double[] angs = { 0.0, 0.48, 0.12, -0.10, 0.10 };
-                for (int r = 0; r < 3; r++)
+                Action<string, int, int, Motion, double> put = delegate(string id, int cx, int cy, Motion mo, double ang)
                 {
-                    var info = CharacterInfo.Find(ids[r]); var cb = cast[ids[r]];
-                    for (int c = 0; c < 5; c++)
-                    {
-                        int x = 180 + c * 320, y = 260 + r * 340;
-                        var pic = sp.Draw(Still(cb, clips[r][c], parts[r][c], angs[c]), info.FixedCoat, 165, 0, 0);
-                        g.DrawImageUnscaled(pic, x - sp.AX, y - sp.AY);
-                    }
-                }
+                    mo.Angle = ang;
+                    var pic = sp.Draw(mo, CharacterInfo.Find(id).FixedCoat, 170, 0, 0);
+                    g.DrawImageUnscaled(pic, cx - sp.AX, cy - sp.AY);
+                };
+                Func<Body, float, Motion> blendWalkRun = delegate(Body cb, float k)
+                {
+                    var mo = new Motion(cb); var tmp = new float[cb.PoseSize];
+                    cb.Sample("walk", 0.25, mo.Pose); cb.Sample("run", 0.25, tmp); cb.Mix(mo.Pose, tmp, 0, k);
+                    return mo;
+                };
+
+                // Row 1: Chiikawa — Idle | Walk->Run 50% blend | Full Run (front-ish) | Crying Ref #1 (startle) | Crying Ref #2 (teary front)
+                var ch = cast["chiikawa"];
+                put("chiikawa", 180,  260, Still(ch, "idle", 0.0, 0.0), 0.0);
+                put("chiikawa", 500,  260, blendWalkRun(ch, 0.5f), 0.28);
+                put("chiikawa", 820,  260, Still(ch, "run", 0.25, 0.35), 0.35);
+                put("chiikawa", 1140, 260, Still(ch, "startle", 0.45, 0.0), 0.0);
+                put("chiikawa", 1460, 260, Still(ch, "run", 0.25, 0.0), 0.0);
+
+                // Row 2: Hachiware — Front | Back (clean hairline & tail!) | Side | Walk->Run 50% blend | Full Run
+                var ha = cast["hachiware"];
+                put("hachiware", 180,  600, Still(ha, "idle", 0.0, 0.0), 0.0);
+                put("hachiware", 500,  600, Still(ha, "idle", 0.0, Math.PI), Math.PI);
+                put("hachiware", 820,  600, Still(ha, "idle", 0.0, Math.PI * 0.55), Math.PI * 0.55);
+                put("hachiware", 1140, 600, blendWalkRun(ha, 0.5f), 0.25);
+                put("hachiware", 1460, 600, Still(ha, "run", 0.25, 0.25), 0.25);
+
+                // Row 3: Usagi — Idle (pout) | Walk moving | Walk->Run 50% blend | Full Run ("YAHA!") | Teary shout
+                var us = cast["usagi"];
+                put("usagi", 180,  940, Still(us, "idle", 0.0, 0.0), 0.0);
+                put("usagi", 500,  940, Still(us, "walk", 0.25, 0.22), 0.22);
+                put("usagi", 820,  940, blendWalkRun(us, 0.5f), 0.22);
+                put("usagi", 1140, 940, Still(us, "run", 0.45, 0.28), 0.28);
+                put("usagi", 1460, 940, Still(us, "yawn", 0.50, 0.0), 0.0);
+
                 b.Save(path, ImageFormat.Png);
             }
         }

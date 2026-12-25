@@ -265,18 +265,18 @@ def build_face_decals(char, bvh, mats, rig, ad):
         D(bone, 'White').oval(cx - scale * 0.16, cz - scale * 0.18, scale * 0.18, scale * 0.25, lift + 0.005, seg=12)
 
     def add_nagano_eye(bone, ex, ez, rx=0.052, rz=0.054):
-        D(bone, 'Ink').oval(ex, ez, rx, rz, 0.009)
-        D(bone, 'White').oval(ex - 0.003, ez + rz * 0.24, rx * 0.40, rz * 0.27, 0.013, seg=18)
+        D(bone, 'Ink').oval(ex, ez, rx, rz, 0.013)
+        D(bone, 'White').oval(ex - 0.003, ez + rz * 0.24, rx * 0.40, rz * 0.27, 0.017, seg=18)
         c_pts = quad_sample((ex - rx * 0.35, ez - rz * 0.45), (ex, ez - rz * 0.64), (ex + rx * 0.35, ez - rz * 0.45), 10)
-        D(bone, 'White').stroke(c_pts, rx * 0.080, 0.0135)
+        D(bone, 'White').stroke(c_pts, rx * 0.080, 0.0175)
 
-    def add_w_lip(bone, z, w=0.042, lift=0.0145):
+    def add_w_lip(bone, z, w=0.042, lift=0.0185):
         left = quad_sample((-w, z - 0.005), (-w * 0.43, z - 0.026), (0.0, z + 0.004), 10)
         right = quad_sample((0.0, z + 0.004), (w * 0.43, z - 0.026), (w, z - 0.005), 10)
         D(bone, 'Ink').stroke(left + right[1:], 0.0102, lift)
         D(bone, 'Ink').stroke([(0.0, z + 0.002), (0.0, z + 0.015)], 0.0094, lift)
 
-    def add_chin(bone, z_chin, lift=0.013):
+    def add_chin(bone, z_chin, lift=0.017):
         c_pts = quad_sample((-0.016, z_chin + 0.008), (0.0, z_chin), (0.016, z_chin + 0.008), 8)
         D(bone, 'Ink').stroke(c_pts, 0.0084, lift)
 
@@ -317,44 +317,44 @@ def build_face_decals(char, bvh, mats, rig, ad):
             # eyes_def
             add_nagano_eye('eyes_def', ex, ez, rx=0.050, rz=0.046)
             # eyes_blank (Bottom-Left: pure white hollow circle, bold warm-brown ring!)
-            D('eyes_blank', 'Ink').oval(ex, ez, 0.048, 0.046, 0.009)
-            D('eyes_blank', 'White').oval(ex, ez, 0.029, 0.028, 0.013, seg=20)
+            D('eyes_blank', 'Ink').oval(ex, ez, 0.048, 0.046, 0.013)
+            D('eyes_blank', 'White').oval(ex, ez, 0.029, 0.028, 0.017, seg=20)
             # eyes_teary (Bottom-Right: glossy eye + white lower pool + short screen-left drop / long screen-right stream!)
-            D('eyes_teary', 'Ink').oval(ex, ez, 0.054, 0.050, 0.009)
-            D('eyes_teary', 'White').oval(ex - 0.004, ez + 0.012, 0.019, 0.012, 0.013, seg=16)
-            D('eyes_teary', 'White').oval(ex, ez - 0.019, 0.036, 0.013, 0.0125, seg=18)
+            D('eyes_teary', 'Ink').oval(ex, ez, 0.054, 0.050, 0.013)
+            D('eyes_teary', 'White').oval(ex - 0.004, ez + 0.012, 0.019, 0.012, 0.017, seg=16)
+            D('eyes_teary', 'White').oval(ex, ez - 0.019, 0.036, 0.013, 0.0165, seg=18)
             if s == -1:  # screen-left (-X): short plump white teardrop
                 t_pts = [(-0.024, 0.004), (-0.028, -0.022), (-0.018, -0.044), (0.0, -0.050),
                          (0.018, -0.044), (0.024, -0.020), (0.016, 0.004)]
-                D('eyes_teary', 'Ink').poly([(ex + x * 1.25, ez - 0.042 + z * 1.18) for x, z in t_pts], 0.011)
-                D('eyes_teary', 'White').poly([(ex + x * 0.80, ez - 0.044 + z * 0.86) for x, z in t_pts], 0.014)
+                D('eyes_teary', 'Ink').poly([(ex + x * 1.25, ez - 0.042 + z * 1.18) for x, z in t_pts], 0.015)
+                D('eyes_teary', 'White').poly([(ex + x * 0.80, ez - 0.044 + z * 0.86) for x, z in t_pts], 0.018)
             else:        # screen-right (+X): iconic long dangling white tear stream!
                 drip = [(-0.024, 0.005), (-0.016, -0.032), (-0.014, -0.075), (-0.026, -0.125),
                         (-0.020, -0.155), (0.002, -0.162), (0.022, -0.150), (0.024, -0.118),
                         (0.014, -0.070), (0.022, -0.028), (0.028, 0.005)]
                 tx, ty = ex + 0.012, ez - 0.042
-                D('eyes_teary', 'Ink').poly([(tx + x * 1.32, ty + z * 1.06) for x, z in drip], 0.011)
-                D('eyes_teary', 'White').poly([(tx + x * 0.72, ty + z * 0.94 - 0.004) for x, z in drip], 0.014)
+                D('eyes_teary', 'Ink').poly([(tx + x * 1.32, ty + z * 1.06) for x, z in drip], 0.015)
+                D('eyes_teary', 'White').poly([(tx + x * 0.72, ty + z * 0.94 - 0.004) for x, z in drip], 0.018)
             # eyes_shut (sleep)
             epts = quad_sample((ex - 0.046, ez + 0.005), (ex, ez - 0.024), (ex + 0.046, ez + 0.005), 10)
-            D('eyes_shut', 'Ink').stroke(epts, 0.0105, 0.012)
+            D('eyes_shut', 'Ink').stroke(epts, 0.0105, 0.016)
 
         # Mouths: pout (Top-Left & Bottom-Left), yaha (Top-Right & Bottom-Right), blep (Center!)
         # 1. mouth_pout
         add_w_lip('mouth_pout', mz, w=0.046)
         hook = bezier_sample((-0.012, mz - 0.022), (-0.024, mz - 0.044), (0.004, mz - 0.056), (0.020, mz - 0.044), 12)
-        D('mouth_pout', 'Ink').stroke(hook, 0.0088, 0.0135)
+        D('mouth_pout', 'Ink').stroke(hook, 0.0088, 0.0175)
         # 2. mouth_yaha
         zm = mz + 0.006
-        D('mouth_yaha', 'Ink').poly(u_ring(zm, 0.040, 0.064, drop=0.036), 0.009)
-        D('mouth_yaha', 'Tongue').oval(0.0, zm - 0.064, 0.022, 0.029, 0.012, seg=18)
+        D('mouth_yaha', 'Ink').poly(u_ring(zm, 0.040, 0.064, drop=0.036), 0.013)
+        D('mouth_yaha', 'Tongue').oval(0.0, zm - 0.064, 0.022, 0.029, 0.016, seg=18)
         add_w_lip('mouth_yaha', zm, w=0.046)
         add_chin('mouth_yaha', zm - 0.132)
         # 3. mouth_blep (Center: plump tilted pink tongue down-and-screen-right (+X)!)
         bx_t, bz_t = 0.022, mz - 0.052
-        D('mouth_blep', 'Ink').oval(bx_t, bz_t, 0.046, 0.054, 0.0095, rot_deg=28)
-        D('mouth_blep', 'Tongue').oval(bx_t, bz_t, 0.032, 0.040, 0.0120, rot_deg=28)
-        D('mouth_blep', 'Ink').stroke([(0.009, mz - 0.020), (0.022, mz - 0.044)], 0.0058, 0.0135)
+        D('mouth_blep', 'Ink').oval(bx_t, bz_t, 0.046, 0.054, 0.0135, rot_deg=28)
+        D('mouth_blep', 'Tongue').oval(bx_t, bz_t, 0.032, 0.040, 0.0160, rot_deg=28)
+        D('mouth_blep', 'Ink').stroke([(0.009, mz - 0.020), (0.022, mz - 0.044)], 0.0058, 0.0175)
         add_w_lip('mouth_blep', mz, w=0.046)
 
     elif char == 'chiikawa':
@@ -363,62 +363,102 @@ def build_face_decals(char, bvh, mats, rig, ad):
         # Permanent 4-hatch pink blushes on head
         for s in (-1, 1):
             cx = s * bx
-            D('head', 'Blush').oval(cx, bz, 0.078, 0.046, 0.006)
+            D('head', 'Blush').oval(cx, bz, 0.078, 0.046, 0.008)
             for k in (-1.5, -0.5, 0.5, 1.5):
                 hx = cx + k * 0.024
-                D('head', 'Ink').stroke([(hx - 0.010, bz - 0.021), (hx + 0.010, bz + 0.021)], 0.0064, 0.010)
+                D('head', 'Ink').stroke([(hx - 0.010, bz - 0.021), (hx + 0.010, bz + 0.021)], 0.0064, 0.012)
 
-        # Eyes: def, happy, cry, panic, shut (each includes its matching Chiikawa brows!)
+        # Eyes: def, happy, cry (Ref #1 trembling), teary (Ref #2 crying U-drops), panic, shut
         for s in (-1, 1):
             ex = s * ex_off
             # def
             add_nagano_eye('eyes_def', ex, ez)
-            D('eyes_def', 'Ink').stroke(quad_sample((ex - s * 0.036, ez + 0.118), (ex, ez + 0.116), (ex + s * 0.038, ez + 0.098), 10), 0.0092, 0.0125)
+            D('eyes_def', 'Ink').stroke(quad_sample((ex - s * 0.036, ez + 0.118), (ex, ez + 0.116), (ex + s * 0.038, ez + 0.098), 10), 0.0092, 0.016)
             # happy (^ ^)
-            D('eyes_happy', 'Ink').stroke(quad_sample((ex - 0.048, ez - 0.008), (ex, ez + 0.032), (ex + 0.048, ez - 0.008), 12), 0.0115, 0.012)
-            D('eyes_happy', 'Ink').stroke(quad_sample((ex - s * 0.034, ez + 0.110), (ex, ez + 0.114), (ex + s * 0.034, ez + 0.096), 10), 0.0092, 0.0125)
-            # cry ("Waa~!" brimming blue/white tear pools + falling drops + worried brows)
-            D('eyes_cry', 'Ink').oval(ex, ez, 0.052, 0.056, 0.009)
-            D('eyes_cry', 'Tear').oval(ex, ez - 0.020, 0.040, 0.026, 0.012, seg=18)
-            D('eyes_cry', 'White').oval(ex, ez + 0.016, 0.024, 0.016, 0.014, seg=16)
-            D('eyes_cry', 'White').oval(ex + s * 0.010, ez - 0.020, 0.013, 0.009, 0.015, seg=12)
-            add_sweat('eyes_cry', ex + s * 0.016, ez - 0.074, 0.026, 0.011)
-            D('eyes_cry', 'Ink').stroke(quad_sample((ex - s * 0.038, ez + 0.128), (ex, ez + 0.112), (ex + s * 0.036, ez + 0.086), 10), 0.0095, 0.0125)
-            # panic (pinpoint eyes + worried brows + cold sweat drop on right temple)
-            D('eyes_panic', 'Ink').oval(ex, ez, 0.024, 0.026, 0.010, seg=16)
-            D('eyes_panic', 'Ink').stroke(quad_sample((ex - s * 0.038, ez + 0.124), (ex, ez + 0.110), (ex + s * 0.036, ez + 0.086), 10), 0.0092, 0.0125)
-            # shut (sleep)
-            D('eyes_shut', 'Ink').stroke(quad_sample((ex - 0.046, ez + 0.005), (ex, ez - 0.024), (ex + 0.046, ez + 0.005), 10), 0.0105, 0.012)
-            D('eyes_shut', 'Ink').stroke(quad_sample((ex - s * 0.034, ez + 0.108), (ex, ez + 0.106), (ex + s * 0.034, ez + 0.092), 8), 0.0088, 0.0125)
-        add_sweat('eyes_panic', 0.240, 0.725, 0.042, 0.011)
+            D('eyes_happy', 'Ink').stroke(quad_sample((ex - 0.048, ez - 0.008), (ex, ez + 0.032), (ex + 0.048, ez - 0.008), 12), 0.0115, 0.016)
+            D('eyes_happy', 'Ink').stroke(quad_sample((ex - s * 0.034, ez + 0.110), (ex, ez + 0.114), (ex + s * 0.034, ez + 0.096), 10), 0.0092, 0.016)
 
-        # Mouths: def (official clean open U smile), closed, cry, gasp
-        D('mouth_def', 'Ink').poly(u_ring(mz, 0.039, 0.049, drop=0.030), 0.009)
-        D('mouth_def', 'White').poly(u_ring(mz, 0.025, 0.035, drop=0.030), 0.0115)
+            # cry — EXACT Ref #1 (media_1798192628964_f086a8c6.jpg):
+            # Glossy big dark eyes + big white upper oval + white bottom crescent + WAVY WHITE overflowing tear puddle outlined in brown
+            # + wiggly trembling brows (~  ||  ~)!
+            add_nagano_eye('eyes_cry', ex, ez, rx=0.055, rz=0.057)
+            # Wavy overflowing white tear puddle hanging directly off lower edge of eye!
+            wavy_drip = [
+                (-0.046,  0.002), (-0.048, -0.024), (-0.028, -0.022), (-0.014, -0.054),
+                ( 0.002, -0.058), ( 0.018, -0.050), ( 0.028, -0.022), ( 0.046, -0.022), ( 0.046, 0.002)
+            ]
+            # Flip horizontally for symmetry & shift slightly outward like ref!
+            wx = ex + s * 0.004
+            wy = ez - 0.046
+            D('eyes_cry', 'Ink').poly([(wx + s * x * 1.15, wy + z * 1.15) for x, z in wavy_drip], 0.014)
+            D('eyes_cry', 'White').poly([(wx + s * x * 0.85, wy + z * 0.84 + 0.003) for x, z in wavy_drip], 0.0165)
+            # Wiggly trembling eyebrow (~)
+            wb = [(ex - s * 0.046, ez + 0.118), (ex - s * 0.022, ez + 0.104),
+                  (ex + s * 0.006, ez + 0.124), (ex + s * 0.036, ez + 0.112)]
+            D('eyes_cry', 'Ink').stroke(wb, 0.0076, 0.016)
+
+            # teary — EXACT Ref #2 (media_1798192635220_cb047936.jpg):
+            # Big extra-glossy watery Nagano eyes (huge white upper oval + bold wavy white lower rim)
+            # + plump WHITE U-shaped teardrop hanging cleanly below each eye (outlined in brown) + soft worried brows!
+            D('eyes_teary', 'Ink').oval(ex, ez, 0.058, 0.059, 0.013)
+            D('eyes_teary', 'White').oval(ex, ez + 0.014, 0.030, 0.022, 0.017, seg=18)
+            # Wavy shimmering white puddle inside lower eye rim
+            D('eyes_teary', 'White').oval(ex, ez - 0.026, 0.036, 0.012, 0.017, seg=16)
+            # Plump U-shaped white teardrop outlined in warm brown hanging right beneath eye!
+            u_drop = [(-0.024, 0.006), (-0.028, -0.024), (-0.018, -0.052), (0.0, -0.058),
+                      (0.018, -0.052), (0.028, -0.024), (0.024, 0.006)]
+            tx_c = ex + s * 0.008
+            ty_c = ez - 0.054
+            D('eyes_teary', 'Ink').poly([(tx_c + x * 1.24, ty_c + z * 1.14) for x, z in u_drop], 0.0145)
+            D('eyes_teary', 'White').poly([(tx_c + x * 0.76, ty_c + z * 0.85 + 0.003) for x, z in u_drop], 0.017)
+            # Soft worried flat-tilted brows (exact Ref #2!)
+            D('eyes_teary', 'Ink').stroke([(ex - s * 0.032, ez + 0.112), (ex + s * 0.032, ez + 0.104)], 0.0086, 0.016)
+
+            # panic (pinpoint eyes + worried brows + cold sweat drop on right temple)
+            D('eyes_panic', 'Ink').oval(ex, ez, 0.024, 0.026, 0.014, seg=16)
+            D('eyes_panic', 'Ink').stroke(quad_sample((ex - s * 0.038, ez + 0.124), (ex, ez + 0.110), (ex + s * 0.036, ez + 0.086), 10), 0.0092, 0.016)
+            # shut (sleep)
+            D('eyes_shut', 'Ink').stroke(quad_sample((ex - 0.046, ez + 0.005), (ex, ez - 0.024), (ex + 0.046, ez + 0.005), 10), 0.0105, 0.016)
+            D('eyes_shut', 'Ink').stroke(quad_sample((ex - s * 0.034, ez + 0.108), (ex, ez + 0.106), (ex + s * 0.034, ez + 0.092), 8), 0.0088, 0.016)
+
+        # Two tiny vertical furrow dashes (| |) between Chiikawa's trembling brows (exact Ref #1!)
+        D('eyes_cry', 'Ink').stroke([(-0.020, ez + 0.098), (-0.024, ez + 0.126)], 0.0068, 0.016)
+        D('eyes_cry', 'Ink').stroke([( 0.020, ez + 0.098), ( 0.024, ez + 0.126)], 0.0068, 0.016)
+        add_sweat('eyes_panic', 0.240, 0.725, 0.042, 0.015)
+
+        # Mouths: def (official clean open U smile), closed (Ref #2 tight w + chin), cry (Ref #1 trembling pinched w frown), gasp
+        D('mouth_def', 'Ink').poly(u_ring(mz, 0.039, 0.049, drop=0.030), 0.013)
+        D('mouth_def', 'White').poly(u_ring(mz, 0.025, 0.035, drop=0.030), 0.0155)
         add_w_lip('mouth_def', mz, w=0.041)
         add_chin('mouth_def', mz - 0.103)
 
-        add_w_lip('mouth_closed', mz, w=0.038)
+        add_w_lip('mouth_closed', mz, w=0.040)
         add_chin('mouth_closed', mz - 0.051)
 
-        m_ring = [(-0.044, mz - 0.044), (-0.032, mz - 0.010), (-0.012, mz), (0.0, mz - 0.007),
-                  (0.012, mz), (0.032, mz - 0.010), (0.044, mz - 0.044), (0.022, mz - 0.052),
-                  (0.0, mz - 0.046), (-0.022, mz - 0.052)]
-        D('mouth_cry', 'Ink').poly([(x * 1.20, mz - 0.026 + (z - (mz - 0.026)) * 1.24) for x, z in m_ring], 0.010)
-        D('mouth_cry', 'Tongue').poly(m_ring, 0.013)
+        # mouth_cry — EXACT Ref #1 (media_1798192628964_f086a8c6.jpg): pinched trembling 'w' frown with quiver ticks underneath!
+        left_f  = quad_sample((-0.046, mz - 0.014), (-0.022, mz - 0.028), (0.0, mz + 0.002), 10)
+        right_f = quad_sample((0.0, mz + 0.002), (0.022, mz - 0.028), (0.046, mz - 0.014), 10)
+        D('mouth_cry', 'Ink').stroke(left_f + right_f[1:], 0.0102, 0.0185)
+        D('mouth_cry', 'Ink').stroke([(0.0, mz + 0.002), (0.0, mz + 0.016)], 0.0094, 0.0185)
+        # Pinched quiver corners turning downward like Ref #1 + tiny chin quiver marks
+        D('mouth_cry', 'Ink').stroke([(-0.026, mz - 0.022), (-0.036, mz - 0.038)], 0.0072, 0.0175)
+        D('mouth_cry', 'Ink').stroke([( 0.026, mz - 0.022), ( 0.036, mz - 0.038)], 0.0072, 0.0175)
+        D('mouth_cry', 'Ink').stroke([(-0.016, mz - 0.034), (-0.022, mz - 0.044)], 0.0055, 0.017)
+        D('mouth_cry', 'Ink').stroke([( 0.000, mz - 0.038), ( 0.000, mz - 0.048)], 0.0055, 0.017)
+        D('mouth_cry', 'Ink').stroke([( 0.016, mz - 0.034), ( 0.022, mz - 0.044)], 0.0055, 0.017)
 
-        D('mouth_gasp', 'Ink').oval(0.0, mz - 0.016, 0.028, 0.032, 0.010, seg=18)
-        D('mouth_gasp', 'Tongue').oval(0.0, mz - 0.016, 0.016, 0.020, 0.013, seg=16)
+        D('mouth_gasp', 'Ink').oval(0.0, mz - 0.016, 0.028, 0.032, 0.014, seg=18)
+        D('mouth_gasp', 'Tongue').oval(0.0, mz - 0.016, 0.016, 0.020, 0.017, seg=16)
 
     else:  # hachiware
         ez, mz, ex_off = 0.625, 0.556, 0.128
         bx, bz = 0.236, 0.562
         for s in (-1, 1):
             cx = s * bx
-            D('head', 'Blush').oval(cx, bz, 0.078, 0.046, 0.006)
+            D('head', 'Blush').oval(cx, bz, 0.078, 0.046, 0.008)
             for k in (-1.5, -0.5, 0.5, 1.5):
                 hx = cx + k * 0.024
-                D('head', 'Ink').stroke([(hx - 0.010, bz - 0.021), (hx + 0.010, bz + 0.021)], 0.0064, 0.010)
+                D('head', 'Ink').stroke([(hx - 0.010, bz - 0.021), (hx + 0.010, bz + 0.021)], 0.0064, 0.012)
 
         # Eyes: def, sparkle, happy, worried, shut (with tiny official dot-dash brows under the inked blue bangs!)
         for s in (-1, 1):
@@ -426,30 +466,30 @@ def build_face_decals(char, bvh, mats, rig, ad):
             bx_h = s * 0.124
             # def
             add_nagano_eye('eyes_def', ex, ez)
-            D('eyes_def', 'Ink').stroke([(bx_h - s * 0.012, ez + 0.114), (bx_h + s * 0.012, ez + 0.106)], 0.0092, 0.0125)
+            D('eyes_def', 'Ink').stroke([(bx_h - s * 0.012, ez + 0.114), (bx_h + s * 0.012, ez + 0.106)], 0.0092, 0.016)
             # sparkle (awed 4-point star!)
-            D('eyes_sparkle', 'Ink').oval(ex, ez, 0.054, 0.058, 0.009)
-            D('eyes_sparkle', 'White').star4(ex - 0.004, ez + 0.012, 0.034, 0.011, 0.014)
-            D('eyes_sparkle', 'White').stroke(quad_sample((ex - 0.024, ez - 0.026), (ex, ez - 0.038), (ex + 0.024, ez - 0.026), 8), 0.0052, 0.014)
-            D('eyes_sparkle', 'Ink').stroke([(bx_h - s * 0.012, ez + 0.118), (bx_h + s * 0.012, ez + 0.110)], 0.0092, 0.0125)
+            D('eyes_sparkle', 'Ink').oval(ex, ez, 0.054, 0.058, 0.013)
+            D('eyes_sparkle', 'White').star4(ex - 0.004, ez + 0.012, 0.034, 0.011, 0.018)
+            D('eyes_sparkle', 'White').stroke(quad_sample((ex - 0.024, ez - 0.026), (ex, ez - 0.038), (ex + 0.024, ez - 0.026), 8), 0.0052, 0.018)
+            D('eyes_sparkle', 'Ink').stroke([(bx_h - s * 0.012, ez + 0.118), (bx_h + s * 0.012, ez + 0.110)], 0.0092, 0.016)
             # happy (^ ^)
-            D('eyes_happy', 'Ink').stroke(quad_sample((ex - 0.048, ez - 0.008), (ex, ez + 0.032), (ex + 0.048, ez - 0.008), 12), 0.0115, 0.012)
-            D('eyes_happy', 'Ink').stroke([(bx_h - s * 0.012, ez + 0.118), (bx_h + s * 0.012, ez + 0.110)], 0.0092, 0.0125)
+            D('eyes_happy', 'Ink').stroke(quad_sample((ex - 0.048, ez - 0.008), (ex, ez + 0.032), (ex + 0.048, ez - 0.008), 12), 0.0115, 0.016)
+            D('eyes_happy', 'Ink').stroke([(bx_h - s * 0.012, ez + 0.118), (bx_h + s * 0.012, ez + 0.110)], 0.0092, 0.016)
             # worried ("Nanto ka nare!")
-            D('eyes_worried', 'Ink').oval(ex, ez, 0.050, 0.054, 0.009)
-            D('eyes_worried', 'Tear').oval(ex, ez - 0.020, 0.034, 0.020, 0.012, seg=16)
-            D('eyes_worried', 'White').oval(ex, ez + 0.015, 0.022, 0.015, 0.014, seg=14)
-            D('eyes_worried', 'Ink').stroke([(bx_h - s * 0.020, ez + 0.122), (bx_h + s * 0.018, ez + 0.098)], 0.0092, 0.0125)
+            D('eyes_worried', 'Ink').oval(ex, ez, 0.050, 0.054, 0.013)
+            D('eyes_worried', 'Tear').oval(ex, ez - 0.020, 0.034, 0.020, 0.016, seg=16)
+            D('eyes_worried', 'White').oval(ex, ez + 0.015, 0.022, 0.015, 0.018, seg=14)
+            D('eyes_worried', 'Ink').stroke([(bx_h - s * 0.020, ez + 0.122), (bx_h + s * 0.018, ez + 0.098)], 0.0092, 0.016)
             # shut (sleep)
-            D('eyes_shut', 'Ink').stroke(quad_sample((ex - 0.046, ez + 0.005), (ex, ez - 0.024), (ex + 0.046, ez + 0.005), 10), 0.0105, 0.012)
-            D('eyes_shut', 'Ink').stroke([(bx_h - s * 0.012, ez + 0.110), (bx_h + s * 0.012, ez + 0.104)], 0.0088, 0.0125)
-        add_sweat('eyes_worried', 0.242, 0.710, 0.040, 0.011)
+            D('eyes_shut', 'Ink').stroke(quad_sample((ex - 0.046, ez + 0.005), (ex, ez - 0.024), (ex + 0.046, ez + 0.005), 10), 0.0105, 0.016)
+            D('eyes_shut', 'Ink').stroke([(bx_h - s * 0.012, ez + 0.110), (bx_h + s * 0.012, ez + 0.104)], 0.0088, 0.016)
+        add_sweat('eyes_worried', 0.242, 0.710, 0.040, 0.015)
 
         # Mouths: def (official happy smile + pink tongue + tiny white fangs!), closed, wobble
-        D('mouth_def', 'Ink').poly(u_ring(mz, 0.039, 0.050, drop=0.030), 0.009)
-        D('mouth_def', 'Tongue').oval(0.0, mz - 0.048, 0.020, 0.020, 0.0115, seg=16)
-        D('mouth_def', 'White').oval(-0.017, mz - 0.022, 0.0058, 0.0058, 0.0125, seg=10)
-        D('mouth_def', 'White').oval( 0.017, mz - 0.022, 0.0058, 0.0058, 0.0125, seg=10)
+        D('mouth_def', 'Ink').poly(u_ring(mz, 0.039, 0.050, drop=0.030), 0.013)
+        D('mouth_def', 'Tongue').oval(0.0, mz - 0.048, 0.020, 0.020, 0.0155, seg=16)
+        D('mouth_def', 'White').oval(-0.017, mz - 0.022, 0.0058, 0.0058, 0.0165, seg=10)
+        D('mouth_def', 'White').oval( 0.017, mz - 0.022, 0.0058, 0.0058, 0.0165, seg=10)
         add_w_lip('mouth_def', mz, w=0.041)
         add_chin('mouth_def', mz - 0.103)
 
@@ -457,7 +497,7 @@ def build_face_decals(char, bvh, mats, rig, ad):
         add_chin('mouth_closed', mz - 0.051)
 
         wpts = [(-0.038, mz - 0.016), (-0.019, mz - 0.004), (0.0, mz - 0.016), (0.019, mz - 0.004), (0.038, mz - 0.016)]
-        D('mouth_wobble', 'Ink').stroke(wpts, 0.0095, 0.012)
+        D('mouth_wobble', 'Ink').stroke(wpts, 0.0095, 0.016)
 
     built = []
     for db in buckets.values():
@@ -515,18 +555,26 @@ def build_and_export(char):
     deg = np.maximum(1, np.bincount(E.ravel(), minlength=len(V)))[:, None]
 
     # 2. Fur pattern fields (exact CAT3 attribute names: stripe, patchA, patchB, points, white; >0 = inside!)
+    P = char_parts(char, V)
     zero = np.full(len(V), -0.05, dtype=np.float32)
     patchA = zero.copy()
     patchB = zero.copy()
     if char == 'hachiware':
         x, y, z = V.T
-        bang_z = 0.775 + 0.125 * np.exp(-((np.abs(x) / 0.115) ** 1.4)) - 0.12 * np.maximum(0.0, y + 0.12)
+        # Front: parted M-bangs; Back: smooth rounded blue cap (no awkward notch on back!)
+        front_z = 0.775 + 0.125 * np.exp(-((np.abs(x) / 0.115) ** 1.4))
+        back_z = 0.725 - 0.045 * np.clip(x / 0.35, -1.0, 1.0) ** 2
+        t_back = np.clip((y + 0.02) / 0.16, 0.0, 1.0)
+        t_back = t_back * t_back * (3.0 - 2.0 * t_back)
+        bang_z = front_z * (1.0 - t_back) + back_z * t_back
         diff = z - bang_z
-        tail_blue = np.where(z < 0.48, y - 0.32, -1.0)
+        # Tail blue strictly restricted to actual tail geometry (ZERO blue patch on white lower back above tail!)
+        tl_d = np.minimum(np.minimum(P['tail1'], P['tail2']), P['tail3'])
+        tr_d = smin(P['hips'], P['spine'], 0.13)
+        tail_blue = np.where((z < 0.48) & (y > 0.22), tr_d - tl_d - 0.008, -1.0)
         patchA = np.maximum(diff, tail_blue)
-        # Crisp dark-brown ink border along the front bangs edge!
-        in_front = (y < 0.05) & (z > 0.70)
-        patchB = np.where(in_front, 0.014 - np.abs(diff), -0.05)
+        # Thin, crisp, unbroken warm-brown hairline wrapping ALL the way around BOTH front bangs AND back of head!
+        patchB = np.where(z > 0.56, 0.0090 - np.abs(diff), -0.05)
     elif char == 'usagi':
         x, y, z = V.T
         dl = np.sqrt(((x + 0.084) / 0.036) ** 2 + ((z - 1.055) / 0.150) ** 2)
@@ -535,12 +583,18 @@ def build_and_export(char):
 
     for attr_name, arr in dict(stripe=zero, patchA=patchA, patchB=patchB, points=zero, white=zero).items():
         f = np.clip(arr, -0.05, 0.05).astype(np.float32)
-        if attr_name in ('patchA', 'patchB'):
+        if attr_name == 'patchA':
             for _ in range(2):
                 S = np.zeros(len(V), dtype=np.float32)
                 np.add.at(S, E[:, 0], f[E[:, 1]])
                 np.add.at(S, E[:, 1], f[E[:, 0]])
                 f = 0.5 * f + 0.5 * S / deg[:, 0]
+        elif attr_name == 'patchB':
+            # Single gentle pass keeps the hairline crisp & thin without smearing it!
+            S = np.zeros(len(V), dtype=np.float32)
+            np.add.at(S, E[:, 0], f[E[:, 1]])
+            np.add.at(S, E[:, 1], f[E[:, 0]])
+            f = 0.7 * f + 0.3 * S / deg[:, 0]
         me.attributes.new(attr_name, 'FLOAT', 'POINT').data.foreach_set('value', f)
 
     # 3. Materials
@@ -554,7 +608,7 @@ def build_and_export(char):
     has_ear2 = (char == 'usagi')
     tail_count = 3 if char == 'hachiware' else 1
     if char == 'chiikawa':
-        eye_bones = ['eyes_def', 'eyes_happy', 'eyes_cry', 'eyes_panic', 'eyes_shut']
+        eye_bones = ['eyes_def', 'eyes_happy', 'eyes_cry', 'eyes_teary', 'eyes_panic', 'eyes_shut']
         mouth_bones = ['mouth_def', 'mouth_closed', 'mouth_cry', 'mouth_gasp']
     elif char == 'hachiware':
         eye_bones = ['eyes_def', 'eyes_sparkle', 'eyes_happy', 'eyes_worried', 'eyes_shut']
@@ -614,7 +668,6 @@ def build_and_export(char):
         ad.bones[n_nd].use_deform = False
 
     # 5. Smooth relaxed geodesic skin weights (matching art/build_cat.py!)
-    P = char_parts(char, V)
     pnames = list(P.keys())
     D = np.stack([P[k] for k in pnames], 1)
     W = np.exp(-(D - D.min(1, keepdims=True)) / 0.012)
@@ -624,6 +677,13 @@ def build_and_export(char):
         np.add.at(S, E[:, 0], W[E[:, 1]])
         np.add.at(S, E[:, 1], W[E[:, 0]])
         W = 0.5 * W + 0.5 * S / deg
+    # Lock the front face dome cleanly to 'head' so running/leaning head counter-pitch NEVER shears cheek skin over eyes or mouth!
+    head_idx = pnames.index('head')
+    vx, vy, vz = V.T
+    face_lock = np.clip((-vy - 0.02) / 0.14, 0.0, 1.0) * np.clip((vz - 0.40) / 0.10, 0.0, 1.0) * np.clip((0.86 - vz) / 0.08, 0.0, 1.0)
+    face_lock = face_lock * face_lock * (3.0 - 2.0 * face_lock)
+    W *= (1.0 - face_lock[:, None])
+    W[:, head_idx] += face_lock
     W[W < 0.02] = 0.0
     W /= W.sum(1, keepdims=True)
     for j, pname in enumerate(pnames):
