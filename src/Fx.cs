@@ -4,15 +4,15 @@ using System.Drawing.Drawing2D;
 
 namespace MeowCursor
 {
-    /// <summary>Hearts, Zs, stars and speech bubbles. Everything is worked out from the clock, nothing is remembered.</summary>
+    /// <summary>Hearts, Zs, stars and little marks. Everything is worked out from the clock, nothing is remembered.</summary>
     static class Fx
     {
         const double Tau = Math.PI * 2;
         static readonly Color Ink = Color.FromArgb(43, 29, 22);
 
-        public static bool Has(string anim) { return anim == "purr" || anim == "sleep" || anim == "dizzy" || anim == "load" || anim == "meow" || anim == "both" || anim == "startle" || anim == "sneeze" || anim.StartsWith("tap"); }
+        public static bool Has(string anim) { return anim == "purr" || anim == "sleep" || anim == "dizzy" || anim == "load" || anim == "both" || anim == "startle" || anim == "sneeze" || anim.StartsWith("tap"); }
 
-        public static void Draw(Graphics g, string anim, double t, int frames, Motion cat, double clock, float x, float y, float u, bool thai)
+        public static void Draw(Graphics g, string anim, double t, int frames, Motion cat, double clock, float x, float y, float u)
         {
             // u: px per art unit (a standing cat is about 1.17 units tall on screen)
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -83,13 +83,6 @@ namespace MeowCursor
                         using (var b = new SolidBrush(Color.FromArgb((int)(70 + 185 * (1 - q)), 226, 57, 47))) g.FillEllipse(b, cx - r, cy - r, r * 2, r * 2);
                     }
                     break;
-                case "meow":
-                    if (p > .20f && p < .92f)
-                    {
-                        float q = Math.Min(1, (p - .20f) / .12f), pop = q < 1 ? .5f + .6f * q : 1 + .03f * (float)Math.Sin(clock * 18), al = p > .82f ? (.92f - p) / .10f : 1;
-                        Bubble(g, thai ? "เหมียว!" : "MEOW!", hx + (fx < .1f ? -.12f : .12f) * u, hy - .62f * u, u * pop, al);
-                    }
-                    break;
             }
         }
 
@@ -132,22 +125,6 @@ namespace MeowCursor
         {
             using (var f = new FontFamily("Segoe UI")) using (var p = new GraphicsPath())
             { p.AddString(s, f, (int)FontStyle.Bold, size * 1.6f, new PointF(x, y - size), StringFormat.GenericTypographic); Outlined(g, p, Color.FromArgb(92, 104, 140), size * .30f, al); }
-        }
-        static void Bubble(Graphics g, string text, float x, float y, float u, float al)
-        {
-            using (var f = new FontFamily(text[0] > 127 ? "Leelawadee UI" : "Segoe UI")) using (var p = new GraphicsPath()) using (var o = new GraphicsPath())
-            {
-                p.AddString(text, f, (int)FontStyle.Bold, .20f * u, new PointF(0, 0), StringFormat.GenericTypographic);
-                var b = p.GetBounds(); float w = b.Width + .22f * u, h = Math.Max(.29f * u, b.Height + .13f * u);
-                using (var m = new Matrix()) { m.Translate(x - b.X - b.Width / 2, y - b.Y - b.Height / 2); p.Transform(m); }
-                o.AddEllipse(x - w / 2, y - h / 2, w, h);
-                int A = (int)(255 * al);
-                using (var white = new SolidBrush(Color.FromArgb(A, 255, 255, 255))) using (var ink = new SolidBrush(Color.FromArgb(A, Ink))) using (var pen = Round(Color.FromArgb(A, Ink), .022f * u))
-                {
-                    for (int i = 0; i < 2; i++) { float r = (.042f - i * .014f) * u, cx = x + .02f * u, cy = y + h / 2 + (.055f + i * .075f) * u; g.FillEllipse(white, cx - r, cy - r, 2 * r, 2 * r); g.DrawEllipse(pen, cx - r, cy - r, 2 * r, 2 * r); }
-                    g.FillPath(white, o); g.DrawPath(pen, o); g.FillPath(ink, p);
-                }
-            }
         }
     }
 }

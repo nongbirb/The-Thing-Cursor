@@ -67,11 +67,11 @@ The app is plain C# on .NET Framework 4.8 and builds with the compiler already i
 | `src/Toys.cs`, `src/Voice.cs` | The toys and her sounds |
 | `src/Overlay.cs` | The click-through window, raw input and frame loop |
 | `src/Pointer.cs` | Laser pointer, plus a helper process that restores the normal one if the app dies |
-| `src/Fx.cs` | Hearts, Zs, stars, speech bubble |
+| `src/Fx.cs` | Hearts, Zs, stars and little marks |
 | `art/meow_cat.blend` | The rigged cat, one Action per animation |
 | `tests/LiveCheck.cs` | Checks on the real desktop: `LiveCheck.exe windows` leaves the mouse alone, `LiveCheck.exe DIR` drives it for 25 seconds; build it with `.\build.ps1 -Tools` |
 | `assets/cat3d.bin` | Her body, bones and movements, exported from Blender |
-| `assets/voice.bin` | Her sounds, made by `art/voice.py`; nothing is recorded |
+| `assets/voice.bin` | Her sounds, packed by `art/voice.py`. The meow is [LITTLE CAT MEOW by escobarrb26](https://freesound.org/people/escobarrb26/sounds/538527/) (CC0); the rest is made with code |
 
 The cat is sculpted, rigged and animated by script. To change it, edit `art/build_cat.py` or `art/anims.py`, then (Blender 5.3):
 

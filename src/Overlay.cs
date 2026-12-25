@@ -45,13 +45,13 @@ namespace MeowCursor
     static class Scene
     {
         public static bool Boxed(Brain b) { return b.InBox && b.Toy != null && b.Toy.Kind == MeowCursor.Toy.Box; }
-        public static void Cat(Graphics g, Studio studio, Motion m, Coat coat, Brain b, double x, double y, float u, bool thai)
+        public static void Cat(Graphics g, Studio studio, Motion m, Coat coat, Brain b, double x, double y, float u)
         {
             float ox = 0, oy = 0; bool boxed = Boxed(b); double cy = y + b.Sink * u; int ix = (int)Math.Floor(x), iy = (int)Math.Floor(cy);
             if (boxed) { ox = (float)(b.Toy.X - b.X); oy = (float)(b.Toy.Y - b.Y); if (b.Sink > 0) g.SetClip(new RectangleF((float)x - 4 * u, (float)y - 6 * u, 8 * u, 6 * u + oy)); }
             var pic = studio.Draw(m, coat, u, x - ix, cy - iy); g.DrawImageUnscaled(pic, ix - studio.AX, iy - studio.AY);
             if (boxed) { g.ResetClip(); Toys.Draw(g, MeowCursor.Toy.Box, (float)x + ox, (float)y + oy, u, 0, true); }        // the front wall hides her legs
-            if (Fx.Has(b.Name)) Fx.Draw(g, b.Name, b.T, b.Length, m, b.Clock, (float)x, (float)y, u, thai);
+            if (Fx.Has(b.Name)) Fx.Draw(g, b.Name, b.T, b.Length, m, b.Clock, (float)x, (float)y, u);
         }
         public static void Toy(Graphics g, ToyState t, float x, float y, float u)
         {
@@ -196,7 +196,7 @@ namespace MeowCursor
         void DrawCat(Settings st, float u)
         {
             cat.Fit((int)Math.Ceiling(1.5 * u) + 3, (int)Math.Ceiling(1.75 * u) + 3, (int)Math.Ceiling(.8 * u) + 3); cat.Gfx.Clear(Color.Transparent);
-            Scene.Cat(cat.Gfx, studio, motion, st.Coat, brain, cat.AX + brain.X - Math.Floor(brain.X), cat.AY + brain.Y - Math.Floor(brain.Y), u, st.Thai); cat.Put(brain.X, brain.Y, true, 255);
+            Scene.Cat(cat.Gfx, studio, motion, st.Coat, brain, cat.AX + brain.X - Math.Floor(brain.X), cat.AY + brain.Y - Math.Floor(brain.Y), u); cat.Put(brain.X, brain.Y, true, 255);
         }
 
         void DrawToy(float u)

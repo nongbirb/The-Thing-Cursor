@@ -1,5 +1,5 @@
-"""voice.py OUT.bin [WAVDIR]  -  makes every sound of the cat from sine waves and noise; nothing is recorded or downloaded."""
-import struct, sys, os
+"""voice.py OUT.bin [WAVDIR]  -  packs her sounds. The meow is a real cat (art/meow.wav, CC0, see README); the rest is made from sine waves and noise."""
+import struct, sys, os, wave
 import numpy as np
 SR = 32000
 
@@ -24,11 +24,10 @@ def hiss(sec, centre, width, loud, seed=0):
     n = int(sec * SR); s = np.fft.rfft(np.random.default_rng(seed).normal(size=n)); f = np.fft.rfftfreq(n, 1 / SR)
     x = np.fft.irfft(s * np.exp(-((f - centre) / width) ** 2), n); return x / np.abs(x).max() * curve(loud, n)
 
-def meow(sec, p, top, end, seed):
-    return call(sec, [(0, p * .80), (.22, p * top), (.5, p * top * .97), (1, p * end)], [(0, 330), (.12, 420), (.38, 1050), (.65, 900), (1, 430)], [(0, 1300), (.14, 2500), (.42, 1900), (.7, 1250), (1, 800)],
-                [(0, 0), (.07, .35), (.24, .95), (.55, 1), (.8, .55), (1, 0)], seed=seed)
-def mew(sec, p, seed):
-    return call(sec, [(0, p * .9), (.4, p * 1.15), (1, p * .95)], [(0, 400), (.5, 800), (1, 500)], [(0, 2300), (.5, 2300), (1, 1500)], [(0, 0), (.15, .8), (.5, 1), (1, 0)], seed=seed)
+def meow(rate):
+    """the recorded meow (art/meow.wav, 32 kHz), a little higher or lower so she never sounds like a tape"""
+    with wave.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meow.wav')) as w: x = np.frombuffer(w.readframes(w.getnframes()), '<i2') / 32768
+    return np.interp(np.arange(0, len(x) - 1, rate), np.arange(len(x)), x)
 def yawn(seed):
     return call(1.15, [(0, 430), (.3, 600), (.7, 480), (1, 330)], [(0, 500), (.4, 1100), (1, 500)], [(0, 1900), (.4, 1600), (1, 900)], [(0, 0), (.25, .55), (.55, .6), (1, 0)], breath=.09, seed=seed, vib=.02)
 def sneeze(seed):
@@ -48,8 +47,7 @@ def wav(x, peak, loop=False):
     return b'RIFF' + struct.pack('<I', 36 + len(d)) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 1, SR, SR * 2, 2, 16) + b'data' + struct.pack('<I', len(d)) + d
 
 if __name__ == '__main__':
-    S = [('meow', wav(meow(*a), .8)) for a in [(.62, 640, 1.18, .72, 1), (.78, 600, 1.25, .66, 2), (.5, 720, 1.12, .8, 3), (.92, 580, 1.2, .62, 4), (.56, 680, 1.28, .9, 5)]]
-    S += [('mew', wav(mew(*a), .6)) for a in [(.24, 820, 6), (.3, 760, 7), (.2, 900, 8)]]
+    S = [('meow', wav(meow(k), .8)) for k in (1, .95, 1.05, .98, 1.09)] + [('mew', wav(meow(k), .4)) for k in (1.16, 1.22)]
     S += [('yawn', wav(yawn(9), .5)), ('sneeze', wav(sneeze(10), .6)), ('purr', wav(purr(), .75, True))]
     with open(sys.argv[1], 'wb') as f:
         f.write(struct.pack('<H', len(S)))

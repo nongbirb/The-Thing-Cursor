@@ -10,8 +10,8 @@ using Forms = System.Windows.Forms;
 [assembly: AssemblyTitle("Meow Cursor")]
 [assembly: AssemblyProduct("Meow Cursor")]
 [assembly: AssemblyDescription("A little cat with a mind of her own that chases your mouse pointer")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyFileVersion("2.1.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace MeowCursor

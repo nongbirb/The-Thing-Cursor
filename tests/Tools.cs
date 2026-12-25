@@ -74,7 +74,7 @@ namespace MeowCursor
                     brain.Step(1 / 60.0, s); m.Step(1 / 60.0, brain, u); if (i % 2 != 0) continue;
                     g.Clear(Color.FromArgb(217, 226, 220));
                     if (brain.Toy != null) Scene.Toy(g, brain.Toy, (float)brain.Toy.X, (float)brain.Toy.Y, u);
-                    Scene.Cat(g, sp, m, Coat.Presets[coat[act]], brain, brain.X, brain.Y, u, false); g.DrawImage(dot, (int)s.X - 16, (int)s.Y - 16);
+                    Scene.Cat(g, sp, m, Coat.Presets[coat[act]], brain, brain.X, brain.Y, u); g.DrawImage(dot, (int)s.X - 16, (int)s.Y - 16);
                     b.Save(Path.Combine(dir, (n++).ToString("0000") + ".png"), ImageFormat.Png);
                 }
         }
