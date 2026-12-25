@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -66,7 +67,7 @@ namespace MeowCursor
         const int WS_EX = 0x80000 | 0x20 | 0x8 | 0x80 | 0x08000000;     // layered, transparent to clicks, topmost, no taskbar button, never active
         const uint WM_INPUT = 0xFF, WM_HOTKEY = 0x312;
 
-        readonly Body body; readonly Motion motion; Studio studio; readonly Brain brain; readonly VolumeWatch volume = new VolumeWatch();
+        readonly Dictionary<string, Body> cast; Body body; readonly Motion motion; Studio studio; readonly Brain brain; readonly VolumeWatch volume = new VolumeWatch();
         volatile Settings settings; volatile bool quit; Thread thread;
         WndProc proc; readonly Layer cat = new Layer(), toy = new Layer(); readonly Voice voice = new Voice();
         bool ldown, rdown, mdown, lheld; int wheel; string error; double toyDrawn = -1, mouseAt = -9, typedAt = -1; uint lastInput; int toyStyle = -1; bool grabbed, dropped;
@@ -78,7 +79,14 @@ namespace MeowCursor
         /// <summary>Asks her for a toy by name, or for a "meow".</summary>
         public void Ask(string what) { wishes.Enqueue(what); }
 
-        public Overlay(Body b, Settings st) { body = b; settings = st.Clone(); motion = new Motion(b); brain = new Brain(b.Clips, Environment.TickCount); }
+        public Overlay(Body b, Settings st) : this(new Dictionary<string, Body> { { "cat", b } }, st) { }
+        public Overlay(Dictionary<string, Body> cast, Settings st)
+        {
+            this.cast = cast; settings = st.Clone();
+            body = PickBody(st.Character);
+            motion = new Motion(body); brain = new Brain(body.Clips, Environment.TickCount);
+        }
+        Body PickBody(string id) { Body b; return cast.TryGetValue(id, out b) ? b : cast["cat"]; }
         public void Apply(Settings s) { settings = s.Clone(); }
         public void Start() { volume.Start(); voice.Start(); thread = new Thread(Run) { IsBackground = true, Name = "cat", Priority = ThreadPriority.AboveNormal }; thread.SetApartmentState(ApartmentState.STA); thread.Start(); }
         public void Stop() { quit = true; volume.Stop(); voice.Stop(); if (thread != null) thread.Join(1500); Pointer.Laser = false; }
@@ -169,6 +177,7 @@ namespace MeowCursor
                 if (grabbed) { brain.Hold(true); grabbed = false; }
                 if (dropped) { brain.Hold(false); dropped = false; }
                 double raw = Math.Min(.1, now - last); last = now; dt += (raw - dt) * (Math.Abs(raw - dt) < .3 * dt ? .06 : .5);      // even steps look smoother than a jittery clock
+                var wantBody = PickBody(st.Character); if (wantBody != body) { body = wantBody; motion.Use(body); }
                 float u = (float)(height / Body.Standing); brain.Step(dt, s); motion.Step(dt, brain, u);
                 foreach (var sound in brain.Sounds) voice.Play(sound); brain.Sounds.Clear(); voice.Purr(brain.Name == "purr");
 
@@ -196,7 +205,7 @@ namespace MeowCursor
         void DrawCat(Settings st, float u)
         {
             cat.Fit((int)Math.Ceiling(1.5 * u) + 3, (int)Math.Ceiling(1.75 * u) + 3, (int)Math.Ceiling(.8 * u) + 3); cat.Gfx.Clear(Color.Transparent);
-            Scene.Cat(cat.Gfx, studio, motion, st.Coat, brain, cat.AX + brain.X - Math.Floor(brain.X), cat.AY + brain.Y - Math.Floor(brain.Y), u); cat.Put(brain.X, brain.Y, true, 255);
+            Scene.Cat(cat.Gfx, studio, motion, st.ActiveCoat, brain, cat.AX + brain.X - Math.Floor(brain.X), cat.AY + brain.Y - Math.Floor(brain.Y), u); cat.Put(brain.X, brain.Y, true, 255);
         }
 
         void DrawToy(float u)

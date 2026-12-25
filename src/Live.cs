@@ -14,14 +14,15 @@ namespace MeowCursor
     sealed class Body
     {
         public const double Standing = 1.171875, Tilt = .4539905;       // her height on screen in art units; how much the floor is squashed by the view from above
-        public readonly int Head; public const int Vert = 13;                                     // floats per corner: place 3, fur fields 5, material, weights 4
+        public readonly int Head; public readonly bool InkRim; public const int Vert = 13;                                     // floats per corner: place 3, fur fields 5, material, weights 4
         public readonly string[] Bones; public readonly float[] Inverse, Verts; public readonly byte[] BoneOf; public readonly int[] Tris;
         public readonly Dictionary<string, Clip> Clips = new Dictionary<string, Clip>();
         readonly Dictionary<string, int[]> sets = new Dictionary<string, int[]>();
         public int PoseSize { get { return Bones.Length * 10; } }
 
-        public Body(Stream packed)
+        public Body(Stream packed, bool inkRim = false)
         {
+            InkRim = inkRim;
             using (var m = new MemoryStream())
             {
                 using (var z = new DeflateStream(packed, CompressionMode.Decompress)) z.CopyTo(m); m.Position = 0; var r = new BinaryReader(m);
@@ -32,12 +33,28 @@ namespace MeowCursor
                 for (int n = r.ReadInt32(); n > 0; n--) { var c = new Clip { Name = Name(r), Count = r.ReadInt32(), Loop = r.ReadByte() != 0, Seconds = r.ReadSingle(), Frames = r.ReadUInt16(), Fps = r.ReadByte() }; c.Data = Floats(r, c.Count * nb * 10); Clips[c.Name] = c; }
             }
             Head = Array.IndexOf(Bones, "head"); Set("head", "head", "ear.", "eyes", "pupils", "mouth"); Set("neck", "neck", "head", "ear.", "eyes", "pupils", "mouth");
-            for (int i = 1; i <= 6; i++) { var l = new List<string>(); for (int k = i; k <= 6; k++) l.Add("tail" + k); Set("tail" + i, l.ToArray()); }
+            for (int i = 1; i <= 6; i++)
+            {
+                if (Array.IndexOf(Bones, "tail" + i) < 0) continue;
+                var l = new List<string>(); for (int k = i; k <= 6; k++) l.Add("tail" + k); Set("tail" + i, l.ToArray());
+            }
         }
-        public static Body FromResource() { using (var s = typeof(Body).Assembly.GetManifestResourceStream("cat3d.bin")) return new Body(s); }
+        public static Body FromResource() { return FromResource("cat3d.bin", false); }
+        public static Body FromResource(string resourceName, bool inkRim) { using (var s = typeof(Body).Assembly.GetManifestResourceStream(resourceName)) return new Body(s, inkRim); }
+        public static Dictionary<string, Body> LoadCast()
+        {
+            var cast = new Dictionary<string, Body>();
+            foreach (var c in CharacterInfo.All) cast[c.Id] = FromResource(c.Resource, c.InkRim);
+            return cast;
+        }
         static string Name(BinaryReader r) { return Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte())); }
         static float[] Floats(BinaryReader r, int n) { var f = new float[n]; Buffer.BlockCopy(r.ReadBytes(n * 4), 0, f, 0, n * 4); return f; }
-        void Set(string name, params string[] starts) { var l = new List<int>(); for (int b = 0; b < Bones.Length; b++) foreach (var s in starts) if (Bones[b].StartsWith(s)) { l.Add(b); break; } sets[name] = l.ToArray(); }
+        void Set(string name, params string[] starts)
+        {
+            if (Array.IndexOf(Bones, name) < 0) return;
+            var l = new List<int>(); for (int b = 0; b < Bones.Length; b++) foreach (var s in starts) if (Bones[b].StartsWith(s)) { l.Add(b); break; }
+            if (l.Count > 0) sets[name] = l.ToArray();
+        }
 
         /// <summary>The pose at part t (0..1) of a clip.</summary>
         public void Sample(string clip, double t, float[] pose)
@@ -61,7 +78,8 @@ namespace MeowCursor
         /// <summary>Turns a part of her about its own joint; the axis is in cat space (x left, y back, z up).</summary>
         public void Turn(float[] pose, string set, double angle, double ax, double ay, double az)
         {
-            var bones = sets[set]; string joint = set; int j = Array.IndexOf(Bones, joint) * 10; float px = pose[j], py = pose[j + 1], pz = pose[j + 2], c = (float)Math.Cos(angle / 2), s = (float)Math.Sin(angle / 2), x = (float)ax * s, y = (float)ay * s, z = (float)az * s;
+            int[] bones; if (!sets.TryGetValue(set, out bones)) return;
+            string joint = set; int j = Array.IndexOf(Bones, joint) * 10; float px = pose[j], py = pose[j + 1], pz = pose[j + 2], c = (float)Math.Cos(angle / 2), s = (float)Math.Sin(angle / 2), x = (float)ax * s, y = (float)ay * s, z = (float)az * s;
             foreach (int b in bones)
             {
                 int o = b * 10; float vx = pose[o] - px, vy = pose[o + 1] - py, vz = pose[o + 2] - pz, tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
@@ -133,18 +151,22 @@ namespace MeowCursor
         const string CatV = Rows + "out vec4 a0;out vec2 a1;out float far;void main(){vec3 v=posed();a0=f0;a1=f1;far=v.y*C-v.z*S;gl_Position=place(v);}";
         const string CatF = "in vec4 a0;in vec2 a1;in float far;layout(location=0)out vec4 o;layout(location=1)out float z;uniform vec3 base,mark,mark2,eye;uniform int pattern;uniform int bib;float L(vec3 c){return dot(c,vec3(.3,.59,.11));}float on(float v){return smoothstep(-.002,.002,v);}" +
             "void main(){int m=int(a1.y+.5);vec3 c=base;if(m==0){if(pattern==1)c=mix(c,mark,on(a0.x));else if(pattern==3)c=mix(c,mark,on(a0.w));else if(pattern==2){c=mix(c,mark,on(a0.y));c=mix(c,mark2,on(a0.z));}if(bib==1)c=mix(c,vec3(1,.984,.957),on(a1.x));}" +
-            "else if(m==1)c=eye;else if(m==2)c=vec3(.043,.039,.043);else if(m==3)c=vec3(.878,.282,.306);else c=L(base)<.3?eye:L(base)<.4?base+.353:vec3(.169,.114,.086);o=vec4(c,1);z=far;}";
+            "else if(m==1)c=eye;else if(m==2)c=vec3(.043,.039,.043);else if(m==3)c=vec3(.878,.282,.306);else if(m==4)c=L(base)<.3?eye:L(base)<.4?base+.353:vec3(.169,.114,.086);" +
+            "else if(m==5)c=vec3(1.);else if(m==6)c=vec3(.215,.135,.095);else if(m==7)c=vec3(.985,.785,.815);else if(m==8)c=vec3(.975,.705,.750);else c=vec3(.715,.905,.992);o=vec4(c,1);z=far;}";
         const string ShV = Rows + "void main(){vec3 v=posed();gl_Position=place(vec3(v.x+.34*v.z,v.y+.10*v.z,0));}";
         const string ShF = "out vec4 o;void main(){o=vec4(1);}";
         const string QuadV = "uniform float flip;out vec2 uv;void main(){uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;gl_Position=vec4(uv.x*2.-1.,(uv.y*2.-1.)*flip,0,1);}";
         const string BlurF = "in vec2 uv;out vec4 o;uniform sampler2D t;uniform vec2 d;void main(){float s=0,n=0;for(int i=-9;i<=9;i++){float g=exp(-float(i*i)/18.);s+=g*texture(t,uv+d*float(i)).r;n+=g;}o=vec4(s/n);}";
-        // u: art units -> texture coordinates;  ss: fine pixels per screen pixel
-        const string MixF = "in vec2 uv;out vec4 o;uniform sampler2D cat,far,shade;uniform vec2 u,px;uniform int ss;uniform float lod;float L(vec3 c){return dot(c,vec3(.3,.59,.11));}" +
+        // u: art units -> texture coordinates;  ss: fine pixels per screen pixel;  inkRim: 1 draws Nagano warm-brown outline inside white sticker rim
+        const string MixF = "in vec2 uv;out vec4 o;uniform sampler2D cat,far,shade;uniform vec2 u,px;uniform int ss,inkRim;uniform float lod;float L(vec3 c){return dot(c,vec3(.3,.59,.11));}" +
             "void main(){float a=0;vec3 c=vec3(0);float n=float(ss*ss),inner=1.;for(int i=0;i<8;i++){float t=float(i)*.785398;inner=min(inner,textureLod(cat,uv+u*.017*vec2(cos(t),sin(t)),lod).a);}" +
             "for(int y=0;y<ss;y++)for(int x=0;x<ss;x++){vec2 q=uv+(vec2(x,y)+.5-float(ss)*.5)*px;vec4 k=textureLod(cat,q,0.);if(k.a<.5)continue;float z=textureLod(far,q,0.).r,j=0.;" +
-            "if(inner>.01)for(int i=0;i<12;i++){float t=float(i)*.523599;float w=textureLod(far,q+u*.0085*vec2(cos(t),sin(t)),0.).r;if(w<50.)j=max(j,w-z);}float s=smoothstep(.035,.10,j)*inner;vec3 e=L(k.rgb)<.25?k.rgb+.169:k.rgb*.72;c+=mix(k.rgb,e,s);a+=1.;}" +
-            "if(a>0.)c/=a;a/=n;float rim=a;for(int i=0;i<40;i++){float t=float(i)*.15708;vec2 v=vec2(cos(t),sin(t))*u;rim=max(rim,textureLod(cat,uv+v*.0352,lod).a);if((i&3)==0)rim=max(rim,textureLod(cat,uv+v*.018,lod).a);}" +
-            "float sh=texture(shade,uv).r*.26;vec3 r=vec3(.21,.19,.185)*sh*(1.-rim)+vec3(1)*rim;float al=sh+rim*(1.-sh);o=vec4(r*(1.-a)+c*a,al*(1.-a)+a);}";
+            "if(inner>.01)for(int i=0;i<12;i++){float t=float(i)*.523599;float w=textureLod(far,q+u*.0085*vec2(cos(t),sin(t)),0.).r;if(w<50.)j=max(j,w-z);}float s=smoothstep(.035,.10,j)*inner;vec3 e=inkRim==1?vec3(.215,.135,.095):(L(k.rgb)<.25?k.rgb+.169:k.rgb*.72);c+=mix(k.rgb,e,s);a+=1.;}" +
+            "if(a>0.)c/=a;a/=n;float rim=a,ink=a;float rr=inkRim==1?.048:.0352;" +
+            "for(int i=0;i<40;i++){float t=float(i)*.15708;vec2 v=vec2(cos(t),sin(t))*u;rim=max(rim,textureLod(cat,uv+v*rr,lod).a);if((i&3)==0)rim=max(rim,textureLod(cat,uv+v*(rr*.55),lod).a);if(inkRim==1){ink=max(ink,textureLod(cat,uv+v*.0205,lod).a);if((i&3)==0)ink=max(ink,textureLod(cat,uv+v*.0105,lod).a);}}" +
+            "float sh=texture(shade,uv).r*.26;vec3 r=vec3(.21,.19,.185)*sh*(1.-rim)+vec3(1)*rim;float al=sh+rim*(1.-sh);" +
+            "if(inkRim==1){r=r*(1.-ink)+vec3(.215,.135,.095)*ink;al=al*(1.-ink)+ink;}" +
+            "o=vec4(r*(1.-a)+c*a,al*(1.-a)+a);}";
 
         readonly Body body; readonly int cat, shade, blur, mix, vao, empty; readonly float[] rows; readonly int fbCat, fbA, fbB; int tCat, tFar, tA, tB, depth, w, h, ss;
         public int Width { get { return w; } } public int Height { get { return h; } }
@@ -188,7 +210,7 @@ namespace MeowCursor
             }
             GL.BindVao(empty); GL.Use(blur); GL.Uniform1f(GL.Location(blur, "flip"), 1); float s = Math.Max(.3f, .0135f * unit);
             for (int i = 0; i < 2; i++) { GL.BindFb(0x8D40, i == 0 ? fbB : fbA); Unit(blur, "t", 0, i == 0 ? tA : tB); GL.Uniform2f(GL.Location(blur, "d"), i == 0 ? s / w : 0, i == 0 ? 0 : s / h); GL.glDrawArrays(4, 0, 3); }
-            GL.Active(0x84C0); GL.glBindTexture(0xDE1, tCat); GL.Mipmap(0xDE1); GL.Use(mix); GL.Uniform1f(GL.Location(mix, "flip"), -1); Unit(mix, "cat", 0, tCat); Unit(mix, "far", 1, tFar); Unit(mix, "shade", 2, tA); GL.Uniform2f(GL.Location(mix, "u"), unit / w, unit / h); GL.Uniform2f(GL.Location(mix, "px"), 1f / (w * ss), 1f / (h * ss)); GL.Uniform1i(GL.Location(mix, "ss"), ss); GL.Uniform1f(GL.Location(mix, "lod"), (float)Math.Log(ss, 2));
+            GL.Active(0x84C0); GL.glBindTexture(0xDE1, tCat); GL.Mipmap(0xDE1); GL.Use(mix); GL.Uniform1f(GL.Location(mix, "flip"), -1); Unit(mix, "cat", 0, tCat); Unit(mix, "far", 1, tFar); Unit(mix, "shade", 2, tA); GL.Uniform2f(GL.Location(mix, "u"), unit / w, unit / h); GL.Uniform2f(GL.Location(mix, "px"), 1f / (w * ss), 1f / (h * ss)); GL.Uniform1i(GL.Location(mix, "ss"), ss); GL.Uniform1i(GL.Location(mix, "inkRim"), body.InkRim ? 1 : 0); GL.Uniform1f(GL.Location(mix, "lod"), (float)Math.Log(ss, 2));
             GL.BindFb(0x8D40, target); GL.glViewport(ix, screenHeight - iy - h, w, h); GL.glEnable(0xBE2); GL.glBlendFunc(1, 0x303); GL.glDrawArrays(4, 0, 3); GL.BindVao(0);
         }
     }

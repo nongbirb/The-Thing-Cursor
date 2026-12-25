@@ -11,9 +11,16 @@ namespace MeowCursor
     sealed class Motion
     {
         sealed class Layer { public Clip C; public double T, W; public bool Leaving; }
-        readonly Body body; readonly float[] a, b; readonly List<Layer> layers = new List<Layer>(); double phase, idle, run, going, look, lookV, sway, swayV, lastX = double.NaN, lastY;
-        public readonly float[] Pose; public double Angle; public float HeadX, HeadY;       // HeadX, HeadY: middle of her head from the floor point, on screen, in art units
-        public Motion(Body body) { this.body = body; Pose = new float[body.PoseSize]; a = new float[body.PoseSize]; b = new float[body.PoseSize]; body.Sample("idle", 0, Pose); }
+        Body body; float[] a, b; readonly List<Layer> layers = new List<Layer>(); double phase, idle, run, going, look, lookV, sway, swayV, lastX = double.NaN, lastY;
+        public Body Body { get { return body; } }
+        public float[] Pose; public double Angle; public float HeadX, HeadY;       // HeadX, HeadY: middle of her head from the floor point, on screen, in art units
+        public Motion(Body body) { Use(body); }
+        public void Use(Body next)
+        {
+            if (body == next) return;
+            body = next; Pose = new float[body.PoseSize]; a = new float[body.PoseSize]; b = new float[body.PoseSize];
+            layers.Clear(); body.Sample("idle", 0, Pose);
+        }
 
         public static double Wrap(double v) { return v - 2 * Math.PI * Math.Floor(v / (2 * Math.PI) + .5); }
         /// <summary>A soft spring that settles without swinging past.</summary>
@@ -64,16 +71,18 @@ namespace MeowCursor
     /// <summary>A small invisible place on the graphics card where the cat is drawn; the result is an ordinary see-through bitmap. Belongs to the thread that made it.</summary>
     sealed class Studio : IDisposable
     {
-        [ThreadStatic] static Studio current; readonly IntPtr hwnd, dc, rc; readonly LiveCat cat; readonly int fb; int tex, w, h; IntPtr bits;
+        [ThreadStatic] static Studio current; readonly IntPtr hwnd, dc, rc; readonly Dictionary<Body, LiveCat> cats = new Dictionary<Body, LiveCat>(); readonly int fb; int tex, w, h; IntPtr bits;
         public Bitmap Picture; public int AX, AY;                       // AX, AY: the floor point in the picture
         public Studio(Body body)
         {
-            hwnd = Native.CreateWindowEx(0, "STATIC", "", unchecked((int)0x80000000), 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); dc = Native.GetDC(hwnd); rc = GL.Start(dc); current = this; cat = new LiveCat(body); GL.GenFb(1, out fb);
+            hwnd = Native.CreateWindowEx(0, "STATIC", "", unchecked((int)0x80000000), 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); dc = Native.GetDC(hwnd); rc = GL.Start(dc); current = this; cats[body] = new LiveCat(body); GL.GenFb(1, out fb);
         }
         /// <summary>fx, fy: fractions of a pixel, so even a slow walk glides.</summary>
         public Bitmap Draw(Motion m, Coat coat, float u, double fx, double fy)
         {
-            if (current != this) { GL.wglMakeCurrent(dc, rc); current = this; } int side = (int)Math.Ceiling(LiveCat.Side * u) + 2, up = (int)Math.Ceiling(LiveCat.Up * u) + 2, down = (int)Math.Ceiling(LiveCat.Down * u) + 2;
+            if (current != this) { GL.wglMakeCurrent(dc, rc); current = this; }
+            LiveCat cat; if (!cats.TryGetValue(m.Body, out cat)) cats[m.Body] = cat = new LiveCat(m.Body);
+            int side = (int)Math.Ceiling(LiveCat.Side * u) + 2, up = (int)Math.Ceiling(LiveCat.Up * u) + 2, down = (int)Math.Ceiling(LiveCat.Down * u) + 2;
             if (w != side * 2 || h != up + down)
             {
                 Free(); w = side * 2; h = up + down; AX = side; AY = up; bits = Marshal.AllocHGlobal(w * h * 4); Picture = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, bits); LiveCat.Tex(ref tex, 0x8058, w, h, 0x1401, false, false); GL.BindFb(0x8D40, fb); GL.FbTexture(0x8D40, 0x8CE0, 0xDE1, tex, 0);

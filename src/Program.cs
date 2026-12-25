@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Versioning;
@@ -19,7 +20,7 @@ namespace MeowCursor
     static class Program
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "MeowCursor";
-        static Settings settings; static Overlay overlay; static MainWindow window; static Forms.NotifyIcon tray; static Body body; static string path;
+        static Settings settings; static Overlay overlay; static MainWindow window; static Forms.NotifyIcon tray; static Dictionary<string, Body> cast; static string path;
 
         [STAThread]
         static int Main(string[] args)
@@ -35,10 +36,10 @@ namespace MeowCursor
                 if (!first) { show.Set(); return 0; }                // already running: ask it to open its window
                 Pointer.Restore();                                   // in case an earlier run was cut short
                 path = Settings.DefaultPath; bool fresh = !File.Exists(path);
-                settings = Settings.Load(path); body = Body.FromResource();
-                try { new Studio(body).Dispose(); }
+                settings = Settings.Load(path); cast = Body.LoadCast();
+                try { new Studio(cast["cat"]).Dispose(); }
                 catch (NotSupportedException e) { MessageBox.Show(settings.L("แมวต้องใช้การ์ดจอที่รองรับ OpenGL 3.3 ลองอัปเดตไดรเวอร์การ์ดจอแล้วเปิดใหม่", "The cat needs a graphics card with OpenGL 3.3. Try updating the graphics driver.") + "\n\n" + e.Message, "Meow Cursor"); return 1; }
-                overlay = new Overlay(body, settings);
+                overlay = new Overlay(cast, settings);
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 AppDomain.CurrentDomain.UnhandledException += delegate { Pointer.Restore(); };
                 app.SessionEnding += delegate { quitting = true; overlay.Stop(); };
@@ -58,7 +59,7 @@ namespace MeowCursor
         {
             if (window == null)
             {
-                window = new MainWindow(settings, body, Changed, overlay.Ask);
+                window = new MainWindow(settings, cast, Changed, overlay.Ask);
                 window.Window.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e)
                 {
                     if (quitting) return;
@@ -88,8 +89,10 @@ namespace MeowCursor
                 Item(menu.Items, settings.L("จุดเลเซอร์แดง", "Red laser dot"), settings.Laser, delegate { settings.Laser = true; });
                 Item(menu.Items, settings.L("เมาส์ปกติ", "Normal arrow"), !settings.Laser, delegate { settings.Laser = false; });
                 menu.Items.Add(new Forms.ToolStripSeparator());
+                var chars = new Forms.ToolStripMenuItem(settings.L("เลือกตัวละคร", "Pick a character")); menu.Items.Add(chars);
+                foreach (var ch in CharacterInfo.All) { var cid = ch.Id; Item(chars.DropDownItems, settings.L(ch.Th, ch.En), cid == settings.Character, delegate { settings.Character = cid; }); }
                 var coats = new Forms.ToolStripMenuItem(settings.L("เลือกแมว", "Pick a cat")); menu.Items.Add(coats);
-                foreach (var c in Coat.Presets) { var coat = c; Item(coats.DropDownItems, settings.L(c.Th, c.En), c.Id == settings.Coat.Id, delegate { settings.Coat = coat.Clone(); }); }
+                foreach (var c in Coat.Presets) { var coat = c; Item(coats.DropDownItems, settings.L(c.Th, c.En), settings.IsCat && c.Id == settings.Coat.Id, delegate { settings.Character = "cat"; settings.Coat = coat.Clone(); }); }
                 menu.Items.Add(new Forms.ToolStripSeparator());
                 Item(menu.Items, settings.L("ปิดโปรแกรม", "Quit"), false, delegate { quitting = true; app.Shutdown(); });
             };

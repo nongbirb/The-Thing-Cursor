@@ -14,9 +14,45 @@ namespace MeowCursor
         static int Main(string[] a)
         {
             if (a[0] == "toys") { ToySheet(a[1]); return 0; }
+            if (a[0] == "cast") { CastSheet(a[1]); return 0; }
             var body = Body.FromResource(); var sp = new Studio(body);
-            if (a[0] == "icon") Icon(body, sp, a[1]); else if (a[0] == "frames") Frames(body, sp, a[1]); else if (a[0] == "window") Window(body, a[1]); else Coats(body, sp, a[1]);
+            if (a[0] == "icon") Icon(body, sp, a[1]); else if (a[0] == "frames") Frames(body, sp, a[1]); else if (a[0] == "window") Window(a[1]); else Coats(body, sp, a[1]);
             return 0;
+        }
+        /// <summary>Live OpenGL proof sheet of Chiikawa, Hachiware, and Usagi (idle, unique run poses, and all 5 Usagi faces).</summary>
+        static void CastSheet(string path)
+        {
+            var cast = Body.LoadCast();
+            using (var sp = new Studio(cast["cat"]))
+            using (var b = new Bitmap(1650, 1060))
+            using (var g = Graphics.FromImage(b))
+            {
+                g.Clear(Color.FromArgb(217, 226, 220));
+                string[] ids = { "chiikawa", "hachiware", "usagi" };
+                // Row 1: Idle, Run (mid-stride), Happy/Purr, Special expression, Teary/Panic
+                string[][] clips = {
+                    new[] { "idle", "run", "purr", "startle", "load" },
+                    new[] { "idle", "run", "meow", "purr",    "startle" },
+                    new[] { "idle", "run", "purr", "startle", "yawn" }, // Usagi's 5 official faces: pout, yaha, blep, blank, teary!
+                };
+                double[][] parts = {
+                    new[] { 0.0, 0.25, 0.05, 0.35, 0.2 },
+                    new[] { 0.0, 0.25, 0.45, 0.05, 0.35 },
+                    new[] { 0.0, 0.50, 0.02, 0.35, 0.50 },
+                };
+                double[] angs = { 0.0, 0.48, 0.12, -0.10, 0.10 };
+                for (int r = 0; r < 3; r++)
+                {
+                    var info = CharacterInfo.Find(ids[r]); var cb = cast[ids[r]];
+                    for (int c = 0; c < 5; c++)
+                    {
+                        int x = 180 + c * 320, y = 260 + r * 340;
+                        var pic = sp.Draw(Still(cb, clips[r][c], parts[r][c], angs[c]), info.FixedCoat, 165, 0, 0);
+                        g.DrawImageUnscaled(pic, x - sp.AX, y - sp.AY);
+                    }
+                }
+                b.Save(path, ImageFormat.Png);
+            }
         }
         /// <summary>Every toy on its own see-through picture, back and front halves apart.</summary>
         static void ToySheet(string dir)
@@ -44,9 +80,9 @@ namespace MeowCursor
             }
         }
         /// <summary>Pictures of the three settings pages, without starting the cat.</summary>
-        static void Window(Body body, string dir)
+        static void Window(string dir)
         {
-            Directory.CreateDirectory(dir); var app = new System.Windows.Application(); var s = new Settings { Thai = true }; var w = new MainWindow(s, body, delegate { }, delegate { });
+            Directory.CreateDirectory(dir); var app = new System.Windows.Application(); var s = new Settings { Thai = true }; var w = new MainWindow(s, Body.LoadCast(), delegate { }, delegate { });
             w.Window.ShowActivated = false; w.Window.Show(); int step = 0; string[] tabs = { "TabCat", "TabHow", "TabPose" };
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(.7) }; w.Open(tabs[0]);
             t.Tick += delegate { w.SaveShot(Path.Combine(dir, tabs[step] + ".png")); if (++step == 3) { app.Shutdown(); return; } if (step == 1) { s.Coat = Coat.Presets[4].Clone(); s.Thai = false; w.Sync(); } w.Open(tabs[step]); if (step == 2) w.Preview("belly"); };

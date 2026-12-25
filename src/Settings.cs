@@ -35,14 +35,52 @@ namespace MeowCursor
         };
     }
 
+    /// <summary>Selectable character metadata (Cat + Chiikawa, Hachiware, Usagi).</summary>
+    sealed class CharacterInfo
+    {
+        public readonly string Id, Th, En, Resource, RunTh, RunEn;
+        public readonly bool InkRim;
+        public readonly Coat FixedCoat;
+
+        public CharacterInfo(string id, string th, string en, string res, bool inkRim, Coat fixedCoat, string runTh, string runEn)
+        { Id = id; Th = th; En = en; Resource = res; InkRim = inkRim; FixedCoat = fixedCoat; RunTh = runTh; RunEn = runEn; }
+
+        public static readonly CharacterInfo[] All =
+        {
+            new CharacterInfo("cat", "แมว", "Cat", "cat3d.bin", false, null,
+                "วิ่งสี่ขาสุดพริ้ว เลือกสีและลายขนได้เอง", "Agile cat run with 10 coats and custom colour mixer"),
+            new CharacterInfo("chiikawa", "ชิอิคาวะ", "Chiikawa", "chiikawa3d.bin", true,
+                new Coat("chiikawa", "ชิอิคาวะ", "Chiikawa", Pattern.Solid, 0xFFFDF9, 0xFFFDF9, 0x372218, 0x372218, false),
+                "วิ่งเตาะแตะขี้กลัว ยกแขนโบกข้างแก้มพร้อมสีหน้าร้องไห้/ตกใจ",
+                "Timid rapid waddle with flailing arms and classic crying/panic/happy faces"),
+            new CharacterInfo("hachiware", "ฮาจิวาเระ", "Hachiware", "hachiware3d.bin", true,
+                new Coat("hachiware", "ฮาจิวาเระ", "Hachiware", Pattern.Calico, 0xFFFDF9, 0x86B1C8, 0x372218, 0x372218, false),
+                "วิ่งกระฉับกระเฉงแกว่งแขนและหางฟ้า พร้อมตาเป็นประกายและรอยยิ้มสดใส",
+                "Eager rhythmic trot with pumping arms, wagging blue tail, and sparkle/happy faces"),
+            new CharacterInfo("usagi", "อุซางิ", "Usagi", "usagi3d.bin", true,
+                new Coat("usagi", "อุซางิ", "Usagi", Pattern.Calico, 0xF9F1BE, 0xF9C6CE, 0x372218, 0x372218, false),
+                "กระโดดพุ่งสุดป่วน กางแขนไปข้างหลัง หูกระต่ายปลิวลม พร้อมสีหน้าอุซางิครบ 5 แบบ",
+                "Chaotic springy bunny bound with streaming ears and all 5 official Usagi expressions"),
+        };
+
+        public static CharacterInfo Find(string id)
+        {
+            for (int i = 0; i < All.Length; i++) if (All[i].Id == id) return All[i];
+            return All[0];
+        }
+    }
+
     sealed class Settings
     {
         public bool Enabled = true, Toys = true, Sound = true, Laser = true, HideFullscreen = true, Thai = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "th";
         public int Volume = 50;                       // of her voice, 0-100
         public int Size = 88;                         // height of a standing cat in px at 100% scaling
+        public string Character = "cat";
         public Coat Coat = Coat.Presets[0].Clone();
 
         public const int MinSize = 48, MaxSize = 200;
+        public bool IsCat { get { return Character == "cat"; } }
+        public Coat ActiveCoat { get { var info = CharacterInfo.Find(Character); return info.FixedCoat ?? Coat; } }
         public Settings Clone() { var s = (Settings)MemberwiseClone(); s.Coat = Coat.Clone(); return s; }
         public string L(string th, string en) { return Thai ? th : en; }
 
@@ -53,6 +91,7 @@ namespace MeowCursor
         {
             return string.Join("\r\n", new[] {
                 "enabled=" + Enabled, "toys=" + Toys, "sound=" + Sound, "volume=" + Volume, "laser=" + Laser, "hideFullscreen=" + HideFullscreen, "thai=" + Thai, "size=" + Size,
+                "character=" + Character,
                 "coat=" + Coat.Id, "pattern=" + Coat.Pattern, "base=" + Coat.Base.ToString("X6"), "mark=" + Coat.Mark.ToString("X6"),
                 "mark2=" + Coat.Mark2.ToString("X6"), "eye=" + Coat.Eye.ToString("X6"), "white=" + Coat.White });
         }
@@ -72,6 +111,7 @@ namespace MeowCursor
             string v; int n; Pattern p;
             if (d.TryGetValue("size", out v) && int.TryParse(v, out n)) s.Size = Math.Max(MinSize, Math.Min(MaxSize, n));
             if (d.TryGetValue("volume", out v) && int.TryParse(v, out n)) s.Volume = Math.Max(0, Math.Min(100, n));
+            if (d.TryGetValue("character", out v)) s.Character = CharacterInfo.Find(v).Id;
             if (d.TryGetValue("coat", out v)) s.Coat.Id = v;
             if (d.TryGetValue("pattern", out v) && Enum.TryParse(v, out p) && Enum.IsDefined(typeof(Pattern), p)) s.Coat.Pattern = p;
             Hex(d, "base", ref s.Coat.Base); Hex(d, "mark", ref s.Coat.Mark); Hex(d, "mark2", ref s.Coat.Mark2); Hex(d, "eye", ref s.Coat.Eye);

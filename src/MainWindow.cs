@@ -55,21 +55,25 @@ namespace MeowCursor
         };
 
         public readonly Window Window;
-        readonly Settings s; readonly Body body; readonly Motion motion; readonly Studio studio; readonly Action changed; readonly List<Button> toyButtons = new List<Button>();
-        readonly Dictionary<string, RadioButton> poseButtons = new Dictionary<string, RadioButton>(); readonly List<RadioButton> compass = new List<RadioButton>(), coats = new List<RadioButton>();
+        readonly Settings s; readonly Dictionary<string, Body> cast; Body body; readonly Motion motion; readonly Studio studio; readonly Action changed; readonly List<Button> toyButtons = new List<Button>();
+        readonly Dictionary<string, RadioButton> poseButtons = new Dictionary<string, RadioButton>(); readonly List<RadioButton> compass = new List<RadioButton>(), coats = new List<RadioButton>(), chars = new List<RadioButton>();
         readonly Image cat; WriteableBitmap surface; Gdi.Bitmap canvas; Gdi.Graphics gfx;
         string anim = "sit_loop"; double t, clock, speed = 1, petting; int dir = 7; double angle = -Math.PI / 4, aim = -Math.PI / 4, spin, dragAim; bool playing = true, loading = true, scrubbing; TimeSpan last; Point dragFrom; bool dragging, moved;
 
         T F<T>(string n) where T : class { return (T)Window.FindName(n); }
+        Body PickBody(string id) { Body b; return cast.TryGetValue(id, out b) ? b : cast["cat"]; }
 
         public MainWindow(Settings settings, Body b3, Action onChange, Action<string> ask)
+            : this(settings, new Dictionary<string, Body> { { "cat", b3 } }, onChange, ask) { }
+
+        public MainWindow(Settings settings, Dictionary<string, Body> allBodies, Action onChange, Action<string> ask)
         {
-            s = settings; body = b3; changed = onChange; motion = new Motion(b3); studio = new Studio(b3);
+            s = settings; cast = allBodies; body = PickBody(s.Character); changed = onChange; motion = new Motion(body); studio = new Studio(body);
             using (var x = typeof(MainWindow).Assembly.GetManifestResourceStream("MainWindow.xaml")) Window = (Window)XamlReader.Load(x);
             cat = F<Image>("Cat");
             using (var ico = typeof(MainWindow).Assembly.GetManifestResourceStream("app.ico")) Window.Icon = BitmapFrame.Create(ico, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
 
-            BuildCoats(); BuildToys(ask); BuildPoses(); BuildCompass();
+            BuildChars(); BuildCoats(); BuildToys(ask); BuildPoses(); BuildCompass();
             using (var dot = Pointer.Draw(64, false)) F<Image>("LaserPic").Source = ToSource(dot);
 
             foreach (var n in new[] { "TabCat", "TabHow", "TabPose" }) F<RadioButton>(n).Checked += delegate { ShowTab(); };
@@ -117,6 +121,7 @@ namespace MeowCursor
         public void Sync()
         {
             loading = true;
+            var wantBody = PickBody(s.Character); if (wantBody != body) { body = wantBody; motion.Use(body); }
             F<RadioButton>("Pat" + (int)s.Coat.Pattern).IsChecked = true;
             F<CheckBox>("White").IsChecked = s.Coat.White; F<CheckBox>("Enabled").IsChecked = s.Enabled; F<CheckBox>("HideFull").IsChecked = s.HideFullscreen; F<CheckBox>("AutoStart").IsChecked = Program.GetAutoStart();
             F<CheckBox>("Toys").IsChecked = s.Toys; F<CheckBox>("Sound").IsChecked = s.Sound; F<Slider>("Volume").Value = s.Volume; F<TextBlock>("VolumeText").Text = s.Volume + "%";
@@ -126,6 +131,9 @@ namespace MeowCursor
             Paint("ColBase", s.Coat.Base); Paint("ColMark", s.Coat.Mark); Paint("ColMark2", s.Coat.Mark2); Paint("ColEye", s.Coat.Eye);
             F<Button>("ColMark").Visibility = s.Coat.Pattern == Pattern.Solid ? Visibility.Collapsed : Visibility.Visible;
             F<Button>("ColMark2").Visibility = s.Coat.Pattern == Pattern.Calico ? Visibility.Visible : Visibility.Collapsed;
+            F<StackPanel>("CatCoatPanel").Visibility = s.IsCat ? Visibility.Visible : Visibility.Collapsed;
+            F<Border>("CharNote").Visibility = s.IsCat ? Visibility.Collapsed : Visibility.Visible;
+            for (int i = 0; i < chars.Count; i++) chars[i].IsChecked = CharacterInfo.All[i].Id == s.Character;
             for (int i = 0; i < coats.Count; i++) coats[i].IsChecked = Coat.Presets[i].Id == s.Coat.Id;
             Texts(); loading = false;
         }
@@ -139,6 +147,8 @@ namespace MeowCursor
             F<TextBlock>("Status").Text = !s.Enabled ? s.L("ตอนนี้แมวพักอยู่", "The cat is taking a break") : s.L("อยู่บนหน้าจอ ทำอะไรก็ได้ตามใจ", "Out on your screen, doing as she likes");
             foreach (var p in PoseList) { poseButtons[p[0]].Content = s.L(p[1], p[2]); if (p[0] == anim) F<TextBlock>("PoseHint").Text = s.L(p[3], p[4]); }
             for (int i = 0; i < ToyList.Length; i++) ((TextBlock)((StackPanel)toyButtons[i].Content).Children[1]).Text = s.L(ToyList[i][1], ToyList[i][2]);
+            for (int i = 0; i < chars.Count; i++) { string n = s.L(CharacterInfo.All[i].Th, CharacterInfo.All[i].En); ((TextBlock)((StackPanel)chars[i].Content).Children[1]).Text = n; System.Windows.Automation.AutomationProperties.SetName(chars[i], n); }
+            var ci = CharacterInfo.Find(s.Character); F<TextBlock>("CharNoteText").Text = s.L(ci.RunTh, ci.RunEn);
             for (int i = 0; i < coats.Count; i++) { string n = s.L(Coat.Presets[i].Th, Coat.Presets[i].En); ((TextBlock)((StackPanel)coats[i].Content).Children[1]).Text = n; System.Windows.Automation.AutomationProperties.SetName(coats[i], n); }
         }
         /// <summary>Tag="ไทย|English" on any text or button supplies both languages.</summary>
@@ -160,9 +170,37 @@ namespace MeowCursor
             petting = 0; playing = true; SetAnim(On("TabPose") ? "idle" : "sit_loop"); Texts();
         }
 
+        void BuildChars()
+        {
+            foreach (var ch in CharacterInfo.All)
+            {
+                var info = ch; var b3 = PickBody(info.Id); var pose = new Motion(b3);
+                string clip = info.Id == "cat" ? "sit_loop" : "idle";
+                double ang = info.Id == "cat" ? -Math.PI / 4 : 0;
+                for (int i = 0; i < 40; i++) pose.Preview(.05, clip, 0, ang, 0);
+                var img = new Image { Height = 76, HorizontalAlignment = HorizontalAlignment.Center };
+                var coat = info.FixedCoat ?? Coat.Presets[1];
+                using (var crop = new Gdi.Bitmap(180, 214, Gdi.Imaging.PixelFormat.Format32bppPArgb))
+                {
+                    using (var g = Gdi.Graphics.FromImage(crop))
+                    {
+                        float u = info.Id == "cat" ? 138 : info.Id == "usagi" ? 132 : 148;
+                        int yOff = info.Id == "cat" ? 178 : info.Id == "usagi" ? 176 : 166;
+                        var pic = studio.Draw(pose, coat, u, 0, 0);
+                        g.DrawImageUnscaled(pic, 90 - studio.AX, yOff - studio.AY);
+                    }
+                    img.Source = ToSource(crop);
+                }
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                var sp = new StackPanel(); sp.Children.Add(img); sp.Children.Add(new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+                var b = new RadioButton { Style = (Style)Window.FindResource("Card"), GroupName = "character", Content = sp, Padding = new Thickness(4, 8, 4, 8), Margin = new Thickness(0, 0, 8, 8), HorizontalContentAlignment = HorizontalAlignment.Center };
+                b.Click += delegate { s.Character = info.Id; Changed(); };
+                F<UniformGrid>("Chars").Children.Add(b); chars.Add(b);
+            }
+        }
         void BuildCoats()
         {
-            var pose = new Motion(body); for (int i = 0; i < 40; i++) pose.Preview(.05, "sit_loop", 0, -Math.PI / 4, 0);
+            var catBody = PickBody("cat"); var pose = new Motion(catBody); for (int i = 0; i < 40; i++) pose.Preview(.05, "sit_loop", 0, -Math.PI / 4, 0);
             foreach (var c in Coat.Presets)
             {
                 var coat = c; var img = new Image { Height = 74, HorizontalAlignment = HorizontalAlignment.Center };
@@ -231,7 +269,7 @@ namespace MeowCursor
                 surface = new WriteableBitmap(w, h, 96 * k, 96 * k, PixelFormats.Pbgra32, null); cat.Source = surface;
             }
             Motion.Spring(ref angle, ref spin, aim, 12, Math.Max(.001, dt)); motion.Preview(Math.Max(.001, dt), a.Name, Math.Min(t, a.Loop ? t : a.Frames - 1), angle, spin); float u = (float)(192 * k);
-            var pic = studio.Draw(motion, s.Coat, u, 0, 0); gfx.Clear(Gdi.Color.Transparent); gfx.DrawImageUnscaled(pic, w / 2 - studio.AX, (int)(h * .74) - studio.AY);
+            var pic = studio.Draw(motion, s.ActiveCoat, u, 0, 0); gfx.Clear(Gdi.Color.Transparent); gfx.DrawImageUnscaled(pic, w / 2 - studio.AX, (int)(h * .74) - studio.AY);
             Fx.Draw(gfx, a.Name, Math.Min(t, a.Frames - .01), a.Frames, motion, clock, w / 2, (int)(h * .74), u);
             gfx.Flush(Gdi.Drawing2D.FlushIntention.Sync);
             var d = canvas.LockBits(new Gdi.Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, Gdi.Imaging.PixelFormat.Format32bppPArgb);

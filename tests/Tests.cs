@@ -36,7 +36,7 @@ namespace MeowCursor
         static int Main()
         {
             body = Body.FromResource();
-            Looks(); Smooth(); Sounds(); Chasing(); Near(); Shaking(); Will(); Moods(); ToyBox(); Ball(); Prefs(); Noise();
+            Looks(); Smooth(); Cast(); Sounds(); Chasing(); Near(); Shaking(); Will(); Moods(); ToyBox(); Ball(); Prefs(); Noise();
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }
@@ -68,6 +68,53 @@ namespace MeowCursor
             }
             Console.WriteLine("  smoothness at 100 pictures/s: turns {0:0.0} deg at most, a part of her moves {1:0.000} units at most ({2}), speed changes {3:0.0} cat heights/s at most ({4})", turn, hop, what, start, where);
             Check(turn < 13, "turns smoothly, " + turn); Check(hop < .16, "no part of her hops, " + hop + " " + what);
+        }
+        /// <summary>Verifies Chiikawa, Hachiware, and Usagi: all 32 clips, zero clipping across 8 angles, and 100 Hz smoothness.</summary>
+        static void Cast()
+        {
+            var cast = Body.LoadCast();
+            string[] req = { "idle", "walk", "run", "sit", "sit_loop", "load", "lie", "lie_loop", "sleep_in", "sleep", "wake", "tap_l", "tap_r", "both", "roll", "dizzy", "purr", "stretch", "meow", "grab", "groom", "scratch", "yawn", "loaf", "stalk", "pounce", "leap", "tail", "belly", "startle", "sneeze", "stare" };
+            using (var studio = new Studio(cast["cat"]))
+            {
+                foreach (var info in CharacterInfo.All)
+                {
+                    if (info.Id == "cat") continue;
+                    var cb = cast[info.Id];
+                    foreach (var n in req) Check(cb.Clips.ContainsKey(n), info.Id + " has " + n);
+                    foreach (var a in cb.Clips.Values) for (int d = 0; d < 8; d++)
+                    {
+                        var m = new Motion(cb); for (int i = 0; i < 20; i++) m.Preview(.05, a.Name, a.Frames / 2, d * Math.PI / 4, 0);
+                        var pic = studio.Draw(m, info.FixedCoat, 100, .3, .7); int solid = 0, edge = 0;
+                        for (int y = 0; y < pic.Height; y++) for (int x = 0; x < pic.Width; x++)
+                        {
+                            var bits = pic.GetPixel(x, y); if (bits.A == 255) solid++;
+                            if (bits.A > 250 && (x == 0 || y == 0 || x == pic.Width - 1 || y == pic.Height - 1)) edge++;
+                        }
+                        Check(solid > 1800, info.Id + " " + a.Name + " " + d + " shows character (" + solid + ")");
+                        Check(edge == 0, info.Id + " " + a.Name + " " + d + " is not cut off (" + edge + ")");
+                    }
+                    // 100 Hz smoothness check across 2 seeds (60 seconds each)
+                    double hop = 0; string what = ""; var was = new float[cb.PoseSize]; int nb = cb.Bones.Length;
+                    for (int seed = 0; seed < 2; seed++)
+                    {
+                        var r = new Rig(seed + 10); var m = new Motion(cb); var q = new Random(seed + 10); double u = 88 / Body.Standing;
+                        for (int i = 0; i < 100 * 60; i++)
+                        {
+                            if (i % 700 < 60) { r.S.X = Math.Max(0, Math.Min(1900, r.S.X + (seed % 2 == 0 ? 22 : -22) * (i / 700 % 2 == 0 ? 1 : -1))); r.S.Y = 500 + 200 * Math.Sin(i * .02); }
+                            r.S.Typing = i % 90 == 0; if (i % 1800 == 900) r.B.Ask(MainWindow.ToyList[q.Next(5)][0]); r.S.LeftDown = i % 1100 == 90;
+                            r.B.Step(.01, r.S); r.B.Sounds.Clear(); Array.Copy(m.Pose, was, was.Length); m.Step(.01, r.B, u); if (i < 5) continue;
+                            for (int b = 0; b < nb; b++)
+                            {
+                                if (cb.Bones[b].StartsWith("eye") || cb.Bones[b].StartsWith("pup") || cb.Bones[b].StartsWith("mouth")) continue;
+                                double d = 0; for (int k = 0; k < 3; k++) d += Math.Pow(m.Pose[b * 10 + k] - was[b * 10 + k], 2);
+                                if (d > hop * hop) { hop = Math.Sqrt(d); what = cb.Bones[b] + " in " + r.B.Doing + "/" + r.B.Name; }
+                            }
+                        }
+                    }
+                    Console.WriteLine("  {0} smoothness at 100 pictures/s: max bone move {1:0.000} units ({2})", info.Id, hop, what);
+                    Check(hop < .16, info.Id + " moves smoothly, " + hop + " " + what);
+                }
+            }
         }
         static void Sounds()
         {
@@ -141,8 +188,8 @@ namespace MeowCursor
         }
         static void Prefs()
         {
-            var s = new Settings { Toys = false, Sound = false, Volume = 15, Laser = false, Size = 120 }; s.Coat = Coat.Presets[4].Clone(); s.Coat.Eye = 0x123456; var b = Settings.Parse(s.Serialize());
-            Check(b.Serialize() == s.Serialize(), "settings survive a round trip"); Check(Settings.Parse("follow=False\nsize=90").Size == 90, "version 1 settings still load"); Check(Settings.Parse("volume=900").Volume == 100, "bad volume is tamed"); Check(Settings.Parse("size=99999\nbase=zzz\n=\ngarbage\npattern=77").Size == Settings.MaxSize, "bad settings are tamed");
+            var s = new Settings { Toys = false, Sound = false, Volume = 15, Laser = false, Size = 120, Character = "usagi" }; s.Coat = Coat.Presets[4].Clone(); s.Coat.Eye = 0x123456; var b = Settings.Parse(s.Serialize());
+            Check(b.Serialize() == s.Serialize() && b.Character == "usagi", "settings survive a round trip"); Check(Settings.Parse("follow=False\nsize=90").Size == 90 && Settings.Parse("follow=False\nsize=90").Character == "cat", "version 1/2 settings still load"); Check(Settings.Parse("character=bogus").Character == "cat", "bad character is tamed"); Check(Settings.Parse("volume=900").Volume == 100, "bad volume is tamed"); Check(Settings.Parse("size=99999\nbase=zzz\n=\ngarbage\npattern=77").Size == Settings.MaxSize, "bad settings are tamed");
             foreach (var c in Coat.Presets) { double h, sv, v; MainWindow.ToHsv(c.Base, out h, out sv, out v); Check(h >= 0 && h < 1 && sv <= 1 && v <= 1, "hsv " + c.Id); }
         }
         static void Noise()
