@@ -2,18 +2,18 @@
 #   .\build.ps1          the app
 #   .\build.ps1 -Test    also builds and runs the tests
 #   .\build.ps1 -Tools   also builds dist\Tools.exe (icon, README pictures) and dist\LiveCheck.exe (drives the real mouse)
-param([switch]$Test, [switch]$Tools)
+param([switch]$Test, [switch]$Tools, [string]$Out)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $net = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $csc = Join-Path $net 'csc.exe'
 if (-not (Test-Path $csc)) { throw '.NET Framework 4.8 was not found. It is part of Windows 10 and 11.' }
-$dist = Join-Path $root 'dist'
+$dist = if ($Out) { $Out } else { Join-Path $root 'dist' }
 New-Item -ItemType Directory -Force $dist | Out-Null
 $refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Xaml.dll', 'System.Xml.dll', 'WPF\WindowsBase.dll', 'WPF\PresentationCore.dll', 'WPF\PresentationFramework.dll', 'WPF\UIAutomationTypes.dll', 'WPF\UIAutomationProvider.dll' |
     ForEach-Object { '/r:' + (Join-Path $net $_) }
 $common = @('/nologo', '/noconfig', '/platform:x64', '/optimize+', '/warn:4', '/codepage:65001') + $refs + @(
-    "/resource:$root\assets\cat.bin,cat.bin", "/resource:$root\assets\app.ico,app.ico", "/resource:$root\src\MainWindow.xaml,MainWindow.xaml")
+    "/resource:$root\assets\cat3d.bin,cat3d.bin", "/resource:$root\assets\voice.bin,voice.bin", "/resource:$root\assets\app.ico,app.ico", "/resource:$root\src\MainWindow.xaml,MainWindow.xaml")
 $src = (Get-ChildItem "$root\src\*.cs").FullName
 
 function Invoke-Csc([string[]]$more) { & $csc ($common + $more); if ($LASTEXITCODE -ne 0) { throw "csc failed ($LASTEXITCODE)" } }

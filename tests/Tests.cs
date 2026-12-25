@@ -7,14 +7,26 @@ namespace MeowCursor
     /// <summary>Drives the cat's brain with a scripted mouse, no screen needed.</summary>
     static class Tests
     {
-        static int failed, passed; static Sprites sprites;
+        static int failed, passed; static Body body;
         static void Check(bool ok, string what) { if (ok) passed++; else { failed++; Console.WriteLine("  FAIL  " + what); } }
 
         sealed class Rig
         {
-            public Brain B = new Brain(sprites.Anims, 1); public Senses S = new Senses { X = 800, Y = 500, Left = 0, Top = 0, Right = 1920, Bottom = 1080 };
+            public Brain B; public Rig(int seed = 1) { B = new Brain(body.Clips, seed); }
+            public int Meows; public double Top; public HashSet<string> Did = new HashSet<string>(), Toys = new HashSet<string>(); public bool Inside = true;
+            public Senses S = new Senses { X = 800, Y = 500, Left = 0, Top = 0, Right = 1920, Bottom = 1080 };
             public List<string> Seen = new List<string>();
-            public void Tick() { B.Step(1 / 60.0, S); S.LeftDown = S.RightDown = S.MiddleDown = S.Volume = false; S.Wheel = 0; if (Seen.Count == 0 || Seen[Seen.Count - 1] != B.Name) Seen.Add(B.Name); }
+            public void Tick()
+            {
+                double x = B.X, y = B.Y; bool first = B.Clock == 0; B.Step(1 / 60.0, S); if (!first) Top = Math.Max(Top, Math.Sqrt((B.X - x) * (B.X - x) + (B.Y - y) * (B.Y - y)) * 60 / S.Height);
+                Did.Add(B.Doing); if (B.Toy != null) Toys.Add(B.Toy.Kind.ToString()); foreach (var n in B.Sounds) if (n == "meow") Meows++; B.Sounds.Clear(); Inside &= B.X > S.Left && B.X < S.Right && B.Y > S.Top && B.Y <= S.Bottom;
+                S.LeftDown = S.RightDown = S.MiddleDown = S.Volume = false; S.Wheel = 0; if (Seen.Count == 0 || Seen[Seen.Count - 1] != B.Name) Seen.Add(B.Name);
+            }
+            public Rig Type(double sec) { for (int i = 0; i < sec * 60; i++) { S.Typing = i % 20 == 0; Tick(); } S.Typing = false; return this; }
+            public Rig Until(Func<Rig, bool> ok, double sec) { for (int i = 0; i < sec * 60 && !ok(this); i++) Tick(); return this; }
+            public double Gap { get { return Math.Sqrt(Math.Pow(B.X - S.X, 2) + Math.Pow(B.Y - S.Y - .25 * S.Height, 2)) / S.Height; } }
+            /// <summary>Beside the pointer, standing and calm.</summary>
+            public Rig Meet() { Move(300, 0, .5); for (int i = 0; i < 300 && !(B.Name == "idle" && Gap < 1.3); i++) { S.X += i % 2 == 0 ? 1 : -1; Tick(); } return this; }
             public Rig Wait(double sec) { for (int i = 0; i < sec * 60; i++) Tick(); return this; }
             public Rig Move(double vx, double vy, double sec) { for (int i = 0; i < sec * 60; i++) { S.X += vx / 60; S.Y += vy / 60; Tick(); } return this; }
             public Rig Shake(double amp, double hz, double sec) { double x0 = S.X; for (int i = 0; i < sec * 60; i++) { S.X = x0 + Math.Round(amp * Math.Sin(i / 60.0 * hz * 2 * Math.PI)); Tick(); } return this; }
@@ -23,89 +35,132 @@ namespace MeowCursor
 
         static int Main()
         {
-            sprites = Sprites.FromResource();
-            Sheet(); Rest(); Moving(); Clicks(); WheelAndVolume(); Shaking(); Following(); Edges(); Prefs(); Noise();
+            body = Body.FromResource();
+            Looks(); Smooth(); Sounds(); Chasing(); Near(); Shaking(); Will(); Moods(); ToyBox(); Ball(); Prefs(); Noise();
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }
 
-        static void Sheet()
+        static void Looks()
         {
-            foreach (var n in new[] { "idle", "walk", "run", "sit", "sit_loop", "load", "lie", "lie_loop", "sleep_in", "sleep", "wake", "tap_l", "tap_r", "both", "roll", "dizzy", "purr", "stretch", "meow", "grab" })
-                Check(sprites.Anims.ContainsKey(n), "sheet has " + n);
-            foreach (var a in sprites.Anims.Values) for (int d = 0; d < 8; d++)
+            foreach (var n in new[] { "idle", "walk", "run", "sit", "sit_loop", "load", "lie", "lie_loop", "sleep_in", "sleep", "wake", "tap_l", "tap_r", "both", "roll", "dizzy", "purr", "stretch", "meow", "grab", "groom", "scratch", "yawn", "loaf", "stalk", "pounce", "leap", "tail", "belly", "startle", "sneeze", "stare" })
+                Check(body.Clips.ContainsKey(n), "sheet has " + n);
+            using (var studio = new Studio(body)) foreach (var a in body.Clips.Values) for (int d = 0; d < 8; d++)
             {
-                Rectangle r; var px = sprites.Paint(a, d, a.Frames / 2, Coat.Presets[(a.Index + d) % Coat.Presets.Length], out r); int solid = 0; bool premul = true;
-                foreach (int p in px) { int al = p >> 24 & 255; if (al == 255) solid++; if ((p >> 16 & 255) > al || (p >> 8 & 255) > al || (p & 255) > al) premul = false; }
-                Check(solid > 2500 && premul, a.Name + " " + d + " paints a cat (" + solid + ")");
+                var m = new Motion(body); for (int i = 0; i < 20; i++) m.Preview(.05, a.Name, a.Frames / 2, d * Math.PI / 4, 0); var pic = studio.Draw(m, Coat.Presets[(a.Frames + d) % Coat.Presets.Length], 100, .3, .7); int solid = 0, edge = 0;
+                for (int y = 0; y < pic.Height; y++) for (int x = 0; x < pic.Width; x++) { var bits = pic.GetPixel(x, y); if (bits.A == 255) solid++; if (bits.A > 250 && (x == 0 || y == 0 || x == pic.Width - 1 || y == pic.Height - 1)) edge++; } Check(solid > 1800, a.Name + " " + d + " shows a cat (" + solid + ")"); Check(edge == 0, a.Name + " " + d + " is not cut off (" + edge + ")");
             }
         }
-        static void Rest()
+        /// <summary>Between two pictures nothing may hop, whatever she is doing.</summary>
+        static void Smooth()
         {
-            var r = new Rig(); r.Wait(2); Check(r.B.Name == "idle", "stands at first, is " + r.B.Name);
-            r.Wait(3); Check(r.B.Name == "sit_loop", "then sits, is " + r.B.Name); r.Wait(12); Check(r.B.Name == "lie_loop", "then lies down, is " + r.B.Name);
-            r.Wait(12); Check(r.B.Name == "sleep" && r.B.Asleep, "then sleeps, is " + r.B.Name); Check(string.Join(",", r.Seen) == "idle,sit,sit_loop,lie,lie_loop,sleep_in,sleep", "in order: " + string.Join(",", r.Seen));
-            r.Move(40, 0, .1); Check(r.B.Name == "wake", "a nudge wakes it, is " + r.B.Name); r.Wait(1.5); Check(r.B.Name == "idle", "and it gets up, is " + r.B.Name);
-            r = new Rig(); r.S.Busy = true; r.Wait(1.5); Check(r.B.Name == "load", "waits while Windows is busy, is " + r.B.Name); r.S.Busy = false; r.Wait(.1); Check(r.B.Name != "load", "stops waiting");
+            double turn = 0, hop = 0, start = 0; string where = "", what = ""; var was = new float[body.PoseSize]; int cat = body.Bones.Length;
+            for (int seed = 0; seed < 6; seed++)
+            {
+                var r = new Rig(seed); var m = new Motion(body); var q = new Random(seed); double u = 88 / Body.Standing, lastSpeed = 0;
+                for (int i = 0; i < 100 * 120; i++)
+                {
+                    if (i % 700 < 60) { r.S.X = Math.Max(0, Math.Min(1900, r.S.X + (seed % 2 == 0 ? 22 : -22) * (i / 700 % 2 == 0 ? 1 : -1))); r.S.Y = 500 + 200 * Math.Sin(i * .02); } r.S.Typing = i % 90 == 0; if (i % 2000 == 1500) r.B.Ask(MainWindow.ToyList[q.Next(5)][0]); r.S.LeftDown = i % 1100 == 90;
+                    double angle = r.B.Angle, x = r.B.X, y = r.B.Y; r.B.Step(.01, r.S); r.B.Sounds.Clear(); Array.Copy(m.Pose, was, was.Length); m.Step(.01, r.B, u); if (i < 5) continue; turn = Math.Max(turn, Math.Abs(Motion.Wrap(r.B.Angle - angle)) * 180 / Math.PI);
+                    double speed = Math.Sqrt(Math.Pow(r.B.X - x, 2) + Math.Pow(r.B.Y - y, 2)) / .01 / 88; if (Math.Abs(speed - lastSpeed) > start) { start = Math.Abs(speed - lastSpeed); where = r.B.Doing + "/" + r.B.Name; } lastSpeed = speed;
+                    for (int b = 0; b < cat; b++) { if (body.Bones[b].StartsWith("eye") || body.Bones[b].StartsWith("pup") || body.Bones[b].StartsWith("mouth")) continue; double d = 0; for (int k = 0; k < 3; k++) d += Math.Pow(m.Pose[b * 10 + k] - was[b * 10 + k], 2); if (d > hop * hop) { hop = Math.Sqrt(d); what = body.Bones[b] + " in " + r.B.Doing + "/" + r.B.Name; } }
+                }
+            }
+            Console.WriteLine("  smoothness at 100 pictures/s: turns {0:0.0} deg at most, a part of her moves {1:0.000} units at most ({2}), speed changes {3:0.0} cat heights/s at most ({4})", turn, hop, what, start, where);
+            Check(turn < 13, "turns smoothly, " + turn); Check(hop < .16, "no part of her hops, " + hop + " " + what);
         }
-        static void Moving()
+        static void Sounds()
         {
-            var r = new Rig(); r.Move(150, 0, .5); Check(r.B.Name == "walk", "slow mouse walks, is " + r.B.Name); Check(r.B.Dir == 2, "faces right, is " + r.B.Dir);
-            r.Move(1200, 0, .4); Check(r.B.Name == "run", "fast mouse runs, is " + r.B.Name); r.Move(-300, 0, .6); Check(r.B.Dir == 6, "turns left, is " + r.B.Dir);
-            r.Move(0, 300, .5); Check(r.B.Dir == 0, "faces down, is " + r.B.Dir); r.Move(0, -300, .5); Check(r.B.Dir == 4, "faces up, is " + r.B.Dir);
-            r.Wait(1.5); Check(r.B.Dir != 3 && r.B.Dir != 4 && r.B.Dir != 5, "shows its face again when still, is " + r.B.Dir);
+            var v = new Voice(); var names = new List<string>(v.Names); foreach (var n in new[] { "meow", "mew", "yawn", "sneeze", "purr" }) Check(names.Contains(n), "voice has " + n);
+            using (var r = new System.IO.BinaryReader(typeof(Tests).Assembly.GetManifestResourceStream("voice.bin")))
+                for (int n = r.ReadUInt16(); n > 0; n--)
+                {
+                    string name = r.ReadString(); var w = r.ReadBytes(r.ReadInt32()); int peak = 0, ends = Math.Max(Math.Abs((int)BitConverter.ToInt16(w, 44)), Math.Abs((int)BitConverter.ToInt16(w, w.Length - 2))); for (int i = 44; i + 1 < w.Length; i += 2) peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(w, i)));
+                    Check(BitConverter.ToInt32(w, 40) == w.Length - 44 && peak > 9000 && peak < 32000, name + " is a sound, peak " + peak); if (name != "purr") Check(ends < 400, name + " starts and ends without a click, " + ends);
+                    var q = Voice.Scale(w, 0); bool silent = true; for (int i = 44; i < q.Length; i++) silent &= q[i] == 0; Check(silent, name + " can be silent");
+                }
         }
-        static void Clicks()
+        static void Chasing()
         {
-            var r = new Rig(); r.Wait(.5); r.S.LeftDown = true; r.Wait(.1); Check(r.B.Name == "tap_l", "left click"); r.S.RightDown = true; r.Wait(.1); Check(r.B.Name == "tap_r", "right click interrupts"); r.Wait(1); Check(r.B.Name == "idle", "back to idle");
-            r.S.MiddleDown = true; r.Wait(.1); Check(r.B.Name == "both", "middle click"); r.Wait(1);
-            r.S.LeftDown = r.S.LeftHeld = true; r.Move(100, 0, .8); Check(r.B.Name == "grab", "dragging grabs, is " + r.B.Name); r.S.LeftHeld = false; r.Wait(.6); Check(r.B.Name == "idle", "lets go, is " + r.B.Name);
+            var r = new Rig(); r.Wait(.2); double x = r.B.X; r.Move(1800, 0, .4); Check(r.B.Doing == "chase" && r.B.Name == "run" && r.B.Dir == 2, "runs after a fast pointer, " + r.B.Doing + " " + r.B.Name + " " + r.B.Dir); Check(r.Top < 15, "never jumps, " + r.Top);
+            r.Until(q => q.Gap < 1.2, 3); Check(r.Gap < 1.2 && r.Gap > .3, "stops beside it, " + r.Gap);
+            // from anything she might be doing: usually at once, always in the end
+            int quick = 0, always = 0, all = 60; for (int i = 0; i < all; i++) { r = new Rig(i); r.Wait(8 + i); r.Until(q => q.B.Doing != "purr", 5); for (int k = 0; k < 60; k++) { r.S.X += k % 60 < 30 ? 14 : -14; r.Tick(); } if (r.Did.Contains("chase") && r.B.Doing == "chase") quick++; for (int k = 0; k < 240; k++) { r.S.X += k % 60 < 30 ? 14 : -14; r.Tick(); } if (r.B.Doing == "chase" && r.Gap < 9) always++; }
+            Check(quick > all * .6 && quick < all, "usually comes at once: " + quick + " of " + all); Check(always > all * .9, "comes in the end: " + always + " of " + all);
+            r = new Rig(); r.Wait(.2); r.Move(900, 0, .5); r.Until(q => q.B.Doing != "chase", 8); Check(r.B.Doing != "chase", "goes her own way when the mouse rests, " + r.B.Doing);
+            r = new Rig(); r.Move(900, 0, .5); r.Type(2.5); Check(r.B.Doing != "chase", "and while you type, " + r.B.Doing);
         }
-        static void WheelAndVolume()
+        static void Near()
         {
-            var r = new Rig(); r.Wait(.2); r.S.Wheel = -120; r.Tick(); r.Wait(.1); Check(r.B.Name == "roll", "scrolling rolls"); double a = r.B.T; r.Wait(.1); Check(r.B.T > a, "down rolls forward"); r.Wait(.6); Check(r.B.Name == "idle", "stops rolling, is " + r.B.Name);
-            r.S.Wheel = 120; r.Tick(); r.Wait(.1); a = r.B.T; r.Wait(.1); Check(r.B.T < a && r.B.Frame >= 0, "up rolls backwards"); r.Wait(1);
-            r.S.Volume = true; r.Wait(.2); Check(r.B.Name == "meow", "volume meows"); r.Wait(2); Check(r.B.Name == "idle", "then quiet");
+            var r = new Rig(); r.Meet(); r.S.LeftDown = true; r.Wait(.1); Check(r.B.Name == "tap_l", "left click, is " + r.B.Name); r.Wait(1.6); r.Meet(); r.S.RightDown = true; r.Wait(.1); Check(r.B.Name == "tap_r", "right click, is " + r.B.Name);
+            r.Wait(1.6); r.Meet(); r.S.MiddleDown = true; r.Wait(.1); Check(r.B.Name == "both", "middle click, is " + r.B.Name); r.Wait(1.6);
+            r.Meet(); r.S.LeftHeld = true; r.Move(60, 0, .6); r.Move(-60, 0, .4); Check(r.Saw("grab"), "dragging near her grabs: " + string.Join(",", r.Seen)); r.S.LeftHeld = false;
+            r = new Rig(); r.Meet(); r.S.Wheel = -120; r.Wait(.15); Check(r.B.Name == "roll", "scrolling rolls, is " + r.B.Name); r.Wait(1); Check(r.B.Name != "roll", "stops rolling");
+            r = new Rig(); r.Meet(); r.S.X += 900; r.S.LeftDown = true; r.Tick(); r.Wait(.05); Check(!r.B.Name.StartsWith("tap"), "a click far away is none of her business");
+            r = new Rig(); r.Meet(); r.S.Busy = true; r.Wait(1.6); Check(r.B.Name == "load", "waits while Windows is busy, is " + r.B.Name); r.S.Busy = false; r.Wait(.2); Check(r.B.Name != "load", "stops waiting");
+            r = new Rig(); r.Wait(3); r.S.Volume = true; r.Until(q => q.B.Name == "meow", 3); Check(r.B.Name == "meow", "volume meows, is " + r.B.Name); r.Wait(1); Check(r.Meows == 1, "with one sound, " + r.Meows);
         }
         static void Shaking()
         {
-            var r = new Rig(); r.Shake(35, 3.5, 1.2); Check(r.Saw("purr") && !r.Saw("dizzy"), "gentle shake purrs: " + string.Join(",", r.Seen)); Check(r.B.Dir == 7 || r.B.Dir == 0 || r.B.Dir == 1, "purrs facing you, is " + r.B.Dir); r.Wait(3); Check(r.B.Name == "idle", "purr ends, is " + r.B.Name);
-            r = new Rig(); r.Shake(260, 5, 1.2); Check(r.Saw("dizzy"), "hard shake makes it dizzy: " + string.Join(",", r.Seen)); r.Wait(3); Check(r.B.Name != "dizzy", "it recovers");
+            var r = new Rig(); r.Meet(); r.Shake(35, 3.5, 1.2); Check(r.Saw("purr") && !r.Saw("dizzy"), "gentle shake purrs: " + string.Join(",", r.Seen)); r.Until(q => q.B.Name != "purr", 8); Check(r.B.Name != "purr", "purr ends");
+            r = new Rig(); r.Shake(260, 5, 1.2); Check(r.Did.Contains("dizzy"), "hard shake makes her dizzy: " + string.Join(",", r.Seen)); r.Wait(5); Check(r.B.Doing != "dizzy", "she recovers");
             r = new Rig(); r.Move(900, 200, .5); r.Move(-900, 100, .5); r.Move(700, -200, .5); Check(!r.Saw("purr") && !r.Saw("dizzy"), "ordinary movement is not shaking: " + string.Join(",", r.Seen));
         }
-        static void Following()
+        static void Will()
         {
-            var r = new Rig(); r.S.Follow = true; r.Wait(.5); double x = r.B.X; r.S.X += 900; r.Tick(); Check(Math.Abs(r.B.X - x) < 40, "does not jump"); r.Wait(.5); Check(r.B.Name == "run" && r.B.Dir == 2, "runs after a far pointer, is " + r.B.Name);
-            r.Wait(3); double d = Math.Sqrt(Math.Pow(r.B.X - r.S.X, 2) + Math.Pow(r.B.Y - r.S.Y, 2)); Check(d < 1.4 * r.S.Height && d > .3 * r.S.Height, "stops beside it, " + d); Check(r.B.Name == "idle" || r.B.Name == "sit_loop", "and rests, is " + r.B.Name);
-            r.S.LeftDown = true; r.Wait(.1); Check(r.B.Name == "tap_l", "still answers clicks");
-            r.Wait(40); Check(r.B.Asleep, "falls asleep, is " + r.B.Name); r.S.X -= 600; r.Wait(.3); Check(r.B.Name == "wake", "wakes first, is " + r.B.Name); r.Wait(1.2); Check(r.B.Name == "run" || r.B.Name == "walk", "then follows, is " + r.B.Name);
+            var r = new Rig(5); r.S.X = 960; r.Type(1200); double min = 1200 / 60.0;                     // twenty minutes at the keyboard
+            foreach (var n in new[] { "wander", "groom", "nap", "tail", "belly", "loaf", "yawn", "visit", "hunt", "stare", "scratch", "stretch" }) Check(r.Did.Contains(n), "of her own accord: " + n);
+            foreach (var n in body.Clips.Keys) if (n != "dizzy" && n != "roll" && n != "load" && n != "tap_l" && n != "tap_r" && n != "both" && n != "startle" && n != "sneeze" && n != "meow") Check(r.Saw(n), "uses " + n);
+            Check(!r.Did.Contains("chase"), "typing is not chasing"); Check(r.Inside, "stays on the screen"); Check(r.Toys.Count == 5, "all toys turn up: " + string.Join(",", r.Toys)); Check(r.Meows >= 3 && r.Meows <= min, "meows now and then: " + r.Meows + " in 20 min"); Check(r.Top < 15, "never jumps, " + r.Top);
+            var a = new Rig(1); a.Type(120); var b = new Rig(2); b.Type(120); Check(string.Join(",", a.Seen) != string.Join(",", b.Seen), "no two days are the same");
+            r = new Rig(3); r.Wait(160); int asleep = 0; for (int i = 0; i < 60 * 600; i++) { r.Tick(); if (r.B.Name == "sleep") asleep++; } Check(asleep > 60 * 600 * .5, "sleeps most of the time when nobody is there: " + asleep / 360 + "%");
+            r = new Rig(4); r.S.Toys = false; r.Type(900); Check(r.Toys.Count == 0, "no toys when they are switched off");
+            r = new Rig(6); r.S.Left = -1280; r.S.Right = 0; r.S.X = -600; r.Type(300); Check(r.Inside, "keeps to a screen on the left, too");
         }
-        static void Edges()
+        /// <summary>Everything she can do ends by itself and leaves nothing behind.</summary>
+        static void Moods()
         {
-            var r = new Rig(); r.S.X = 1915; r.S.Y = 1070; r.Wait(1); Check(r.B.X < 1900 && r.B.Y < 1075, "stays on screen in the corner, at " + r.B.X + "," + r.B.Y);
-            r = new Rig(); r.Move(0, 0, .1); Check(Math.Abs(r.B.X - r.S.X - .45 * 88) < 1, "hangs beside the pointer"); r.Move(600, 0, .2); Check(Math.Abs(r.B.X - r.S.X - .45 * 88) < 1, "without lagging behind");
+            for (int seed = 0; seed < 12; seed++) { var r = new Rig(100 + seed); string last = ""; double since = 0, longest = 0; string what = ""; for (int i = 0; i < 60 * 240; i++) { r.S.Typing = i % 60 == 0; r.Tick(); if (r.B.Doing != last) { last = r.B.Doing; since = 0; } since += 1 / 60.0; if (since > longest) { longest = since; what = last; } } Check(longest < 110, "nothing goes on for ever, seed " + seed + ": " + what + " " + (int)longest + " s"); }
+        }
+        static void ToyBox()
+        {
+            foreach (var t in MainWindow.ToyList) for (int seed = 0; seed < 6; seed++)
+            {
+                var r = new Rig(seed); r.Wait(1); r.B.Ask(t[0]); r.S.Toys = false; r.Until(q => q.B.Toy != null, 4); Check(r.B.Toy != null && r.B.Toy.Kind.ToString() == t[0], t[0] + " arrives"); r.Until(q => q.B.Toy == null, 120); Check(r.B.Toy == null, t[0] + " goes away again, seed " + seed); Check(r.Top < 15 && r.Inside, t[0] + " no jumps, " + r.Top);
+                if (t[0] == "Box") { Check(!r.B.InBox && r.B.Sink == 0, "she is out of the box"); Check(r.Saw("leap") && r.Saw("sit_loop"), "she was in it"); }
+                if (t[0] == "Mouse" || t[0] == "Yarn") Check(r.Saw("stalk") && r.Saw("pounce"), "hunts the " + t[0]); if (t[0] == "Cushion") Check(r.Saw("sleep"), "sleeps on the cushion"); if (t[0] == "Butterfly") Check(r.Saw("leap"), "leaps at the butterfly");
+                // interrupted at any moment she comes back out and the toy still leaves
+                r = new Rig(seed + 50); r.Wait(1); r.B.Ask(t[0]); r.S.Toys = false; r.Wait(3 + seed * 1.7); for (int k = 0; k < 600; k++) { r.S.X += k % 60 < 30 ? 14 : -14; r.Tick(); } Check(r.B.Doing == "chase" && !r.B.InBox && r.B.Sink == 0, "leaves the " + t[0] + " to run after you, " + r.B.Doing); r.Wait(60); Check(r.B.Toy == null, "a forgotten " + t[0] + " goes away");
+            }
+        }
+        static void Ball()
+        {
+            var r = new Rig(); r.B.Hold(true); r.Wait(1); Check(r.B.Toy == null, "nothing to pick up"); r.B.Ask("Yarn"); r.Until(q => q.B.Toy != null && q.B.Toy.Pop >= 1, 5); r.S.X = r.B.Toy.X; r.S.Y = r.B.Toy.Y; r.B.Hold(true); r.Move(-200, 0, 1);
+            Check(Math.Abs(r.B.Toy.X - r.S.X) < 1, "the ball sticks to the hand"); r.Move(2500, -300, .2); r.B.Hold(false); double x = r.B.Toy.X; r.Wait(.5); Check(r.B.Toy.X > x + 200, "and flies when thrown, " + (r.B.Toy.X - x)); Check(r.B.Doing == "yarn", "she goes after it, " + r.B.Doing);
+            bool inside = true; for (int i = 0; i < 300; i++) { r.Tick(); if (r.B.Toy != null) inside &= r.B.Toy.X > 0 && r.B.Toy.X < 1920 && r.B.Toy.Y > 0 && r.B.Toy.Y < 1080; } Check(inside, "it bounces off the edge of the screen"); r.Until(q => q.B.Toy == null, 90); Check(r.B.Toy == null, "and is tidied away");
         }
         static void Prefs()
         {
-            var s = new Settings { Follow = true, Laser = false, Size = 120 }; s.Coat = Coat.Presets[4].Clone(); s.Coat.Eye = 0x123456; var b = Settings.Parse(s.Serialize());
-            Check(b.Serialize() == s.Serialize(), "settings survive a round trip"); Check(Settings.Parse("size=99999\nbase=zzz\n=\ngarbage\npattern=77").Size == Settings.MaxSize, "bad settings are tamed");
+            var s = new Settings { Toys = false, Sound = false, Volume = 15, Laser = false, Size = 120 }; s.Coat = Coat.Presets[4].Clone(); s.Coat.Eye = 0x123456; var b = Settings.Parse(s.Serialize());
+            Check(b.Serialize() == s.Serialize(), "settings survive a round trip"); Check(Settings.Parse("follow=False\nsize=90").Size == 90, "version 1 settings still load"); Check(Settings.Parse("volume=900").Volume == 100, "bad volume is tamed"); Check(Settings.Parse("size=99999\nbase=zzz\n=\ngarbage\npattern=77").Size == Settings.MaxSize, "bad settings are tamed");
             foreach (var c in Coat.Presets) { double h, sv, v; MainWindow.ToHsv(c.Base, out h, out sv, out v); Check(h >= 0 && h < 1 && sv <= 1 && v <= 1, "hsv " + c.Id); }
         }
         static void Noise()
         {
             var q = new Random(7);
-            foreach (bool follow in new[] { false, true })
+            for (int seed = 0; seed < 3; seed++)
             {
-                var r = new Rig(); r.S.Follow = follow; bool ok = true;
+                var r = new Rig(seed); bool ok = true;
                 for (int i = 0; i < 60 * 600; i++)
                 {
-                    if (q.Next(3) == 0) { r.S.X = Math.Max(0, Math.Min(1919, r.S.X + q.Next(-60, 61))); r.S.Y = Math.Max(0, Math.Min(1079, r.S.Y + q.Next(-60, 61))); }
-                    if (q.Next(200) == 0) { r.S.X = q.Next(1920); r.S.Y = q.Next(1080); }
-                    r.S.LeftDown = q.Next(50) == 0; r.S.LeftHeld = q.Next(4) == 0; r.S.RightDown = q.Next(90) == 0; r.S.Volume = q.Next(300) == 0; if (q.Next(40) == 0) r.S.Wheel = q.Next(-480, 480); r.S.Busy = q.Next(5) == 0;
-                    r.B.Step(q.NextDouble() * .05, r.S); int f = r.B.Frame;
-                    ok &= sprites.Anims.ContainsKey(r.B.Name) && f >= 0 && f < sprites.Anims[r.B.Name].Frames && r.B.Dir >= 0 && r.B.Dir < 8 && !double.IsNaN(r.B.X + r.B.Y);
+                    if (q.Next(3) == 0 && i / 1800 % 2 == 0) { r.S.X = Math.Max(0, Math.Min(1919, r.S.X + q.Next(-60, 61))); r.S.Y = Math.Max(0, Math.Min(1079, r.S.Y + q.Next(-60, 61))); }
+                    if (q.Next(300) == 0) { r.S.X = q.Next(1920); r.S.Y = q.Next(1080); }
+                    r.S.LeftDown = q.Next(50) == 0; r.S.LeftHeld = q.Next(4) == 0; r.S.RightDown = q.Next(90) == 0; r.S.Volume = q.Next(900) == 0; if (q.Next(80) == 0) r.S.Wheel = q.Next(-480, 480); r.S.Busy = q.Next(9) == 0; r.S.Typing = q.Next(30) == 0;
+                    if (q.Next(600) == 0) r.B.Ask(MainWindow.ToyList[q.Next(5)][0]); if (q.Next(200) == 0) r.B.Hold(q.Next(2) == 0);
+                    r.B.Step(q.NextDouble() * .05, r.S); int f = r.B.Frame; r.B.Sounds.Clear();
+                    ok &= body.Clips.ContainsKey(r.B.Name) && f >= 0 && f < body.Clips[r.B.Name].Frames && r.B.Dir >= 0 && r.B.Dir < 8 && !double.IsNaN(r.B.X + r.B.Y) && Math.Abs(r.B.X) < 4000 && Math.Abs(r.B.Y) < 4000;
                 }
-                Check(ok, "ten minutes of random input, follow=" + follow);
+                Check(ok, "ten minutes of random input, seed " + seed);
             }
         }
     }

@@ -47,12 +47,13 @@ namespace MeowCursor
             return n;
         }
         static bool Over(Point p) { return GetAncestor(WindowFromPoint(new POINT(p.X, p.Y)), 2) == pad.Handle; }
-        static Process Launch(bool follow, bool laser) { var s = new Settings { Follow = follow, Laser = laser, HideFullscreen = false }; s.Save(Settings.DefaultPath); return Process.Start(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MeowCursor.exe"), "--tray"); }
-        static RECT Cat() { RECT r; Native.GetWindowRect(FindWindow("MeowCursorCat", null), out r); return r; }
+        static Process Launch(bool laser) { var s = new Settings { Toys = false, Sound = false, Laser = laser, HideFullscreen = false }; s.Save(Settings.DefaultPath); return Process.Start(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MeowCursor.exe"), "--tray"); }
+        static RECT Cat() { RECT r; Native.GetWindowRect(FindWindow("MeowCursorCat", "Meow Cursor cat"), out r); return r; }
 
         [STAThread]
         static int Main(string[] a)
         {
+            if (a[0] == "windows") return Windows();
             dir = a[0]; Directory.CreateDirectory(dir); string keep = File.Exists(Settings.DefaultPath) ? File.ReadAllText(Settings.DefaultPath) : null; var home = Forms.Cursor.Position; Process app = null;
             if (Process.GetProcessesByName("MeowCursor").Length > 0) { Console.WriteLine("Close Meow Cursor first."); return 2; }
             var scr = Forms.Screen.PrimaryScreen.WorkingArea; area = new Rectangle(scr.X + scr.Width / 2 - 450, scr.Y + scr.Height / 2 - 260, 900, 520);
@@ -61,7 +62,7 @@ namespace MeowCursor
             try
             {
                 Quiet(); bool full = a.Length < 2; pad.Show(); pad.Activate(); int cx = area.X + 250, cy = area.Y + 200; SetCursorPos(cx, cy); Pump(300); Check(Red() == 0, "normal pointer before start");
-                app = Launch(false, true); Pump(2200); var r = Cat();
+                app = Launch(true); Pump(2200); var r = Cat();
                 Check(r.R > r.L, "the cat window exists"); Check(Red() > 20, "laser dot is on (" + Red() + " red px)"); Shot("1-idle");
                 if (full) {
                 Glide(cx + 330, cy + 10, 1500); Shot("2-walk"); Glide(cx, cy, 260); Shot("3-run"); Pump(500);
@@ -73,14 +74,13 @@ namespace MeowCursor
                 Pump(400); uint seen = Touched(); var h = Forms.Cursor.Position; var sw = Stopwatch.StartNew(); while (sw.ElapsedMilliseconds < 1300) { SetCursorPos(h.X + (int)(35 * Math.Sin(sw.ElapsedMilliseconds / 1000.0 * 3.5 * 2 * Math.PI)), h.Y); Pump(8); } Pump(150); Shot("7-purr");
                 Console.WriteLine("      hands off while shaking: " + (seen == Touched())); Pump(2300);
                 if (full) {
-                double lag = 0; for (int i = 0; i < 40; i++) { SetCursorPos(cx + i * 8, cy); Pump(16); } Pump(50); lag = Math.Abs((Cat().L + Cat().R) / 2 - Forms.Cursor.Position.X - .45 * Math.Round(88 * Dpi())); Check(lag < 3, "the cat sits where it should beside the pointer (off by " + lag.ToString("0.0") + " px)");
                 app.Refresh(); var t0 = app.TotalProcessorTime; var w = Stopwatch.StartNew(); Glide(cx, cy, 1200); Glide(cx + 300, cy + 40, 1200); app.Refresh(); double busy = (app.TotalProcessorTime - t0).TotalMilliseconds / w.ElapsedMilliseconds * 100;
                 app.Refresh(); t0 = app.TotalProcessorTime; w.Restart(); Pump(2500); app.Refresh(); double rest = (app.TotalProcessorTime - t0).TotalMilliseconds / w.ElapsedMilliseconds * 100;
                 Check(busy < 60, "one-core load: moving " + busy.ToString("0") + "%, resting " + rest.ToString("0") + "%, memory " + app.WorkingSet64 / (1 << 20) + " MB");
                 }
                 app.Kill(); app.WaitForExit(); Pump(900); SetCursorPos(cx + 1, cy); Pump(100); Check(Red() == 0, "pointer comes back even when the app is killed");
 
-                SetCursorPos(cx - 100, cy); app = Launch(true, false); Pump(2000); Check(Red() == 0, "normal pointer mode keeps the arrow"); Quiet(); seen = Touched(); double x0 = Cat().L; SetCursorPos(cx + 420, cy + 90); Pump(240); Shot("8-chase"); double x1 = Cat().L; Pump(1800); Shot("9-arrived"); double x2 = Cat().L;
+                SetCursorPos(cx - 100, cy); app = Launch(false); Pump(2000); Check(Red() == 0, "normal pointer mode keeps the arrow"); Quiet(); seen = Touched(); double x0 = Cat().L; SetCursorPos(cx + 420, cy + 90); Pump(240); Shot("8-chase"); double x1 = Cat().L; Pump(1800); Shot("9-arrived"); double x2 = Cat().L;
                 bool alone = seen == Touched() && Forms.Cursor.Position.X == cx + 420; Console.WriteLine("      hands off while chasing: " + alone);
                 Check(x1 > x0 + 10 && x1 < x2 - 10, "chasing: starts, travels, arrives (" + x0 + ", " + x1 + ", " + x2 + ")");
             }
@@ -92,6 +92,20 @@ namespace MeowCursor
                 if (keep != null) File.WriteAllText(Settings.DefaultPath, keep); else File.Delete(Settings.DefaultPath);
             }
             Console.WriteLine(bad == 0 ? "ALL GOOD" : bad + " PROBLEMS"); return bad;
+        }
+        /// <summary>LiveCheck.exe windows - puts a cat and each toy on the real desktop without touching the mouse, and asks Windows who would get a click there.</summary>
+        static int Windows()
+        {
+            var o = new Overlay(Body.FromResource(), new Settings { Laser = false, HideFullscreen = false, Sound = false, Toys = false }); o.Start(); Pump(1500);
+            Check(o.Error == null && Native.IsWindowVisible(o.CatWindow), "the cat is on the desktop " + o.Error); Check(!Native.IsWindowVisible(o.ToyWindow), "no toy yet"); var fg = Native.GetForegroundWindow();
+            foreach (var t in MainWindow.ToyList)
+            {
+                o.Ask(t[0]); var w = Stopwatch.StartNew(); while (w.ElapsedMilliseconds < 6000 && !(o.Brain.Toy != null && o.Brain.Toy.Kind.ToString() == t[0] && o.Brain.Toy.Pop >= 1)) Pump(20); Pump(60);
+                var b = o.Brain.Toy; int lift = (int)(.16 * 128 * 88 * Native.GetDpiForSystem() / 96 / 150); IntPtr toy = WindowFromPoint(new POINT((int)b.X, (int)b.Y - lift)), cat = WindowFromPoint(new POINT((int)o.Brain.X, (int)o.Brain.Y - 30));
+                Check(Native.IsWindowVisible(o.ToyWindow), t[0] + " is on the desktop"); Check(t[0] == "Yarn" ? toy == o.ToyWindow : toy != o.ToyWindow && toy != o.CatWindow, t[0] + (t[0] == "Yarn" ? " can be picked up" : " lets clicks through")); Check(cat != o.CatWindow, "so does the cat");
+            }
+            var me = Process.GetCurrentProcess(); me.Refresh(); var t0 = me.TotalProcessorTime; int n0 = o.Pictures; var c = Stopwatch.StartNew(); Pump(5000); double rate = (o.Pictures - n0) / c.Elapsed.TotalSeconds; Check(rate > 50, "pictures a second on the desktop: " + rate.ToString("0")); me.Refresh(); Check(true, "one-core load with a toy out: " + ((me.TotalProcessorTime - t0).TotalMilliseconds / c.ElapsedMilliseconds * 100).ToString("0") + "%, memory " + me.WorkingSet64 / (1 << 20) + " MB");
+            Check(o.Error == null, "no errors " + o.Error); o.Stop(); Pump(300); Console.WriteLine(bad == 0 ? "ALL GOOD" : bad + " PROBLEMS"); return bad;
         }
         static double Dpi() { uint x, y; Native.GetDpiForMonitor(Native.MonitorFromPoint(new POINT(area.X + 9, area.Y + 9), 2), 0, out x, out y); return x / 96.0; }
     }

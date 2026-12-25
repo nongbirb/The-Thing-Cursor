@@ -7,24 +7,33 @@ using System.IO;
 
 namespace MeowCursor
 {
-    /// <summary>Tools.exe icon OUT.ico | frames DIR | coats OUT.png | window DIR  - pictures made with the app's own painter</summary>
+    /// <summary>Tools.exe icon OUT.ico | frames DIR | coats OUT.png | window DIR | toys DIR  - pictures drawn the way the app draws them</summary>
     static class Tools
     {
         [STAThread]
         static int Main(string[] a)
         {
-            var sp = Sprites.FromResource();
-            if (a[0] == "icon") Icon(sp, a[1]); else if (a[0] == "frames") Frames(sp, a[1]); else if (a[0] == "window") Window(sp, a[1]); else Coats(sp, a[1]);
+            if (a[0] == "toys") { ToySheet(a[1]); return 0; }
+            var body = Body.FromResource(); var sp = new Studio(body);
+            if (a[0] == "icon") Icon(body, sp, a[1]); else if (a[0] == "frames") Frames(body, sp, a[1]); else if (a[0] == "window") Window(body, a[1]); else Coats(body, sp, a[1]);
             return 0;
         }
-        static void Icon(Sprites sp, string path)
+        /// <summary>Every toy on its own see-through picture, back and front halves apart.</summary>
+        static void ToySheet(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            foreach (Toy t in Enum.GetValues(typeof(Toy))) for (int f = 0; f < 2; f++)
+                using (var b = new Bitmap(640, 640, PixelFormat.Format32bppArgb)) using (var g = Graphics.FromImage(b)) { Toys.Draw(g, t, 320, 416, 256, .1, f == 1); b.Save(Path.Combine(dir, t + (f == 1 ? "_front" : "") + ".png"), ImageFormat.Png); }
+        }
+        static Motion Still(Body body, string clip, double part, double angle) { var m = new Motion(body); for (int i = 0; i < 20; i++) m.Preview(.05, clip, part * (body.Clips[clip].Frames - 1), angle, 0); return m; }
+        static void Icon(Body body, Studio sp, string path)
         {
             var png = new List<byte[]>(); int[] sizes = { 16, 20, 24, 32, 40, 48, 64, 128, 256 };
             foreach (int n in sizes)
-                using (var b = new Bitmap(n, n, PixelFormat.Format32bppPArgb)) using (var g = Graphics.FromImage(b)) using (var p = new Painter(sp))
+                using (var b = new Bitmap(n, n, PixelFormat.Format32bppPArgb)) using (var g = Graphics.FromImage(b))
                 {
-                    double k = n / 112.0; p.Use(Coat.Presets[0], k);                       // just the head, big enough to read at 16 px
-                    using (var clip = new GraphicsPath()) { p.Draw(g, sp.Anims["sit_loop"], 0, 0, n / 2, (int)Math.Round(163 * k)); }
+                    double k = n / 112.0; var pic = sp.Draw(Still(body, "sit_loop", 0, 0), Coat.Presets[0], (float)(128 * k), 0, 0);                       // just the head, big enough to read at 16 px
+                    g.DrawImageUnscaled(pic, n / 2 - sp.AX, (int)Math.Round(163 * k) - sp.AY);
                     using (var m = new MemoryStream()) { b.Save(m, ImageFormat.Png); png.Add(m.ToArray()); }
                 }
             using (var w = new BinaryWriter(File.Create(path)))
@@ -35,37 +44,37 @@ namespace MeowCursor
             }
         }
         /// <summary>Pictures of the three settings pages, without starting the cat.</summary>
-        static void Window(Sprites sp, string dir)
+        static void Window(Body body, string dir)
         {
-            Directory.CreateDirectory(dir); var app = new System.Windows.Application(); var s = new Settings { Thai = true }; var w = new MainWindow(s, sp, delegate { });
+            Directory.CreateDirectory(dir); var app = new System.Windows.Application(); var s = new Settings { Thai = true }; var w = new MainWindow(s, body, delegate { }, delegate { });
             w.Window.ShowActivated = false; w.Window.Show(); int step = 0; string[] tabs = { "TabCat", "TabHow", "TabPose" };
             var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(.7) }; w.Open(tabs[0]);
-            t.Tick += delegate { w.SaveShot(Path.Combine(dir, tabs[step] + ".png")); if (++step == 3) { app.Shutdown(); return; } if (step == 1) { s.Coat = Coat.Presets[4].Clone(); s.Thai = false; w.Sync(); } w.Open(tabs[step]); if (step == 2) w.Preview("meow"); };
+            t.Tick += delegate { w.SaveShot(Path.Combine(dir, tabs[step] + ".png")); if (++step == 3) { app.Shutdown(); return; } if (step == 1) { s.Coat = Coat.Presets[4].Clone(); s.Thai = false; w.Sync(); } w.Open(tabs[step]); if (step == 2) w.Preview("belly"); };
             t.Start(); app.Run();
         }
-        static void Coats(Sprites sp, string path)
+        static void Coats(Body body, Studio sp, string path)
         {
             using (var b = new Bitmap(1500, 640)) using (var g = Graphics.FromImage(b))
             {
                 g.Clear(Color.FromArgb(217, 226, 220)); string[] pose = { "sit_loop", "walk", "idle", "sit_loop", "purr", "sit_loop", "run", "tap_l", "lie_loop", "sleep" };
-                for (int i = 0; i < 10; i++) using (var p = new Painter(sp)) { p.Use(Coat.Presets[i], 1.35); var a = sp.Anims[pose[i]]; int x = 145 + i % 5 * 300, y = 265 + i / 5 * 310; p.Draw(g, a, i % 5 < 3 ? 1 : 7, a.Frames / 3, x, y); }
+                for (int i = 0; i < 10; i++) { int x = 145 + i % 5 * 300, y = 265 + i / 5 * 310; var pic = sp.Draw(Still(body, pose[i], .33, (i % 5 < 3 ? 1 : -1) * Math.PI / 4), Coat.Presets[i], 173, 0, 0); g.DrawImageUnscaled(pic, x - sp.AX, y - sp.AY); }
                 b.Save(path, ImageFormat.Png);
             }
         }
         /// <summary>A short scripted tour at 20 fps for the README animation.</summary>
-        static void Frames(Sprites sp, string dir)
+        static void Frames(Body body, Studio sp, string dir)
         {
-            Directory.CreateDirectory(dir); var brain = new Brain(sp.Anims, 3); var s = new Senses { X = -60, Y = 150, Height = 96, Right = 5000, Bottom = 5000 }; int n = 0; double clock = 0;
-            using (var p = new Painter(sp)) using (var dot = Pointer.Draw(32, false)) using (var b = new Bitmap(720, 330, PixelFormat.Format32bppPArgb)) using (var g = Graphics.FromImage(b))
-                for (int i = 0; i < 60 * 15; i++)
+            Directory.CreateDirectory(dir); var brain = new Brain(body.Clips, 11); var m = new Motion(body); float u = (float)(96 / Body.Standing); var s = new Senses { X = -60, Y = 200, Height = 96, Left = 0, Top = 0, Right = 760, Bottom = 400, Toys = false }; int n = 0, act = 0; string[] acts = { "Yarn", "Butterfly", "Box" }; int[] coat = { 0, 1, 4 }; int from = 0; bool had = false;
+            using (var dot = Pointer.Draw(32, false)) using (var b = new Bitmap(760, 400, PixelFormat.Format32bppPArgb)) using (var g = Graphics.FromImage(b))
+                for (int i = 0; i < 60 * 60 && act < 3; i++)
                 {
-                    clock = i / 60.0; double c = clock;
-                    if (c < 1.6) s.X += 5.2; else if (c < 2.2) s.X += 1; else if (c > 8.2 && c < 9.4) s.X += Math.Sin(c * 24) * 9; else if (c > 11.2 && c < 12.1) s.X += Math.Cos((c - 11.2) * 33) * 76;
-                    s.LeftDown = i == 160; s.RightDown = i == 205; s.MiddleDown = i == 250; s.Wheel = c > 5.2 && c < 6 && i % 6 == 0 ? -120 : 0; s.Volume = i == 405;
-                    brain.Step(1 / 60.0, s); if (i % 3 != 0) continue;
-                    p.Use(Coat.Presets[(int)(c / 3.75) % 4 == 0 ? 0 : (int)(c / 3.75) == 1 ? 4 : (int)(c / 3.75) == 2 ? 1 : 5], 96 / Sprites.StandingHeight);
-                    g.Clear(Color.FromArgb(217, 226, 220)); var a = sp.Anims[brain.Name]; p.Draw(g, a, brain.Dir, brain.Frame, (int)brain.X, (int)brain.Y);
-                    Fx.Draw(g, a.Name, brain.T, a.Frames, brain.Dir, brain.Clock, (float)brain.X, (float)brain.Y, (float)(128 * p.Scale), false); g.DrawImage(dot, (int)s.X - 16, (int)s.Y - 16);
+                    double c = i / 60.0; if (c < 1.4) s.X += 6.4; s.Typing = c > 2.2 && i % 30 == 0;
+                    if (c > 2.6 && brain.Toy == null && !had) { brain.Ask(acts[act]); had = true; from = i; }
+                    if (had && (brain.Toy != null && brain.Toy.Leaving && brain.Toy.Pop < .05 || i - from > 60 * 14)) { had = false; act++; if (act == 3) break; if (brain.Toy != null) brain.Toy.Leaving = true; }
+                    brain.Step(1 / 60.0, s); m.Step(1 / 60.0, brain, u); if (i % 2 != 0) continue;
+                    g.Clear(Color.FromArgb(217, 226, 220));
+                    if (brain.Toy != null) Scene.Toy(g, brain.Toy, (float)brain.Toy.X, (float)brain.Toy.Y, u);
+                    Scene.Cat(g, sp, m, Coat.Presets[coat[act]], brain, brain.X, brain.Y, u, false); g.DrawImage(dot, (int)s.X - 16, (int)s.Y - 16);
                     b.Save(Path.Combine(dir, (n++).ToString("0000") + ".png"), ImageFormat.Png);
                 }
         }

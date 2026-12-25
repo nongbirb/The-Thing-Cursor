@@ -19,41 +19,57 @@ namespace MeowCursor
         // name, Thai, English, what triggers it (Thai, English)
         static readonly string[][] PoseList =
         {
-            new[] { "idle", "ยืนเล่น", "Idle", "เมื่อหยุดเมาส์", "When the mouse stops" },
-            new[] { "walk", "เดิน", "Walk", "เมื่อเลื่อนเมาส์ช้าๆ", "Moving the mouse slowly" },
-            new[] { "run", "วิ่ง", "Run", "เมื่อเลื่อนเมาส์เร็ว", "Moving the mouse fast" },
-            new[] { "tap_l", "แตะซ้าย", "Left paw", "คลิกซ้าย", "Left click" },
-            new[] { "tap_r", "แตะขวา", "Right paw", "คลิกขวา", "Right click" },
-            new[] { "both", "ตบสองมือ", "Both paws", "คลิกปุ่มกลาง", "Middle click" },
-            new[] { "grab", "ตะครุบ", "Grab", "กดค้างแล้วลาก", "Click and drag" },
-            new[] { "roll", "กลิ้ง", "Roll", "หมุนล้อเมาส์", "Scroll wheel" },
-            new[] { "meow", "ร้องเหมียว", "Meow", "ปรับเสียงเครื่อง", "Changing the volume" },
+            new[] { "idle", "ยืนเล่น", "Idle", "เมื่อเมาส์หยุด", "When the mouse stops" },
+            new[] { "walk", "เดิน", "Walk", "เดินเล่นเอง หรือตามเมาส์ใกล้ๆ", "Strolling, or following a mouse that is close" },
+            new[] { "run", "วิ่ง", "Run", "ไล่ตามเมาส์ หรือคึกขึ้นมาเอง", "Chasing the mouse, or a sudden mad dash" },
+            new[] { "tap_l", "แตะซ้าย", "Left paw", "คลิกซ้ายใกล้ๆ แมว", "Left click near her" },
+            new[] { "tap_r", "แตะขวา", "Right paw", "คลิกขวาใกล้ๆ แมว", "Right click near her" },
+            new[] { "both", "ตบสองมือ", "Both paws", "คลิกปุ่มกลางใกล้ๆ แมว", "Middle click near her" },
+            new[] { "grab", "ตะครุบ", "Grab", "ลากเมาส์ใกล้ๆ แมว หรือเล่นไหมพรม", "Dragging near her, or holding a toy" },
+            new[] { "roll", "กลิ้ง", "Roll", "หมุนล้อเมาส์ใกล้ๆ แมว", "Scrolling near her" },
+            new[] { "meow", "ร้องเหมียว", "Meow", "ทุกๆ สองสามนาที หรือเมื่อปรับเสียงเครื่อง", "Every few minutes, or when you change the volume" },
             new[] { "purr", "คราง", "Purr", "ส่ายเมาส์เบาๆ ซ้ายขวา", "Shaking the mouse gently" },
             new[] { "dizzy", "หมุนจนล้ม", "Spin and fall", "เขย่าเมาส์แรงๆ", "Shaking the mouse hard" },
             new[] { "load", "รอโหลด", "Loading", "เมื่อ Windows กำลังโหลด", "While Windows is busy" },
-            new[] { "sit_loop", "นั่ง", "Sit", "ไม่ขยับเมาส์ 3 วินาที", "3 seconds without moving" },
-            new[] { "lie_loop", "หมอบ", "Lie down", "ไม่ขยับเมาส์ 14 วินาที", "14 seconds without moving" },
-            new[] { "sleep", "หลับ", "Sleep", "ไม่ขยับเมาส์ 26 วินาที", "26 seconds without moving" },
-            new[] { "wake", "ตื่น", "Wake up", "ขยับเมาส์ตอนแมวหลับ", "Moving the mouse while it sleeps" },
-            new[] { "stretch", "บิดขี้เกียจ", "Stretch", "บางครั้งหลังลุกจากหมอบ", "Sometimes after lying down" },
+            new[] { "groom", "เลียขน", "Wash", "เมื่ออยากทำ", "Whenever she likes" },
+            new[] { "scratch", "เกาหู", "Scratch", "เมื่ออยากทำ", "Whenever she likes" },
+            new[] { "yawn", "หาว", "Yawn", "เมื่ออยากทำ", "Whenever she likes" },
+            new[] { "loaf", "นั่งขนมปัง", "Loaf", "เมื่ออยากทำ", "Whenever she likes" },
+            new[] { "stare", "จ้องความว่างเปล่า", "Stare at nothing", "เมื่ออยากทำ", "Whenever she likes" },
+            new[] { "stretch", "บิดขี้เกียจ", "Stretch", "เมื่ออยากทำ", "Whenever she likes" },
+            new[] { "stalk", "ส่ายก้น", "Wiggle", "ก่อนกระโจนใส่ของเล่นหรือเมาส์", "Before pouncing on a toy or your mouse" },
+            new[] { "pounce", "กระโจน", "Pounce", "ใส่ของเล่นหรือเมาส์", "On a toy or your mouse" },
+            new[] { "leap", "กระโดดตะปบ", "Leap", "ตะปบผีเสื้อ หรือโดดเข้ากล่อง", "After the butterfly, or into the box" },
+            new[] { "tail", "ไล่หางตัวเอง", "Chase her tail", "เมื่ออยากทำ", "Whenever she likes" },
+            new[] { "belly", "หงายพุง", "Show belly", "เมื่ออยากทำ", "Whenever she likes" },
+            new[] { "startle", "ตกใจ", "Startled", "เมื่ออยากทำ", "Whenever she likes" },
+            new[] { "sneeze", "จาม", "Sneeze", "เมื่ออยากทำ", "Whenever she likes" },
+            new[] { "sit_loop", "นั่ง", "Sit", "เมื่ออยากทำ", "Whenever she likes" },
+            new[] { "lie_loop", "หมอบ", "Lie down", "ก่อนงีบ", "Before a nap" },
+            new[] { "sleep", "หลับ", "Sleep", "งีบเมื่ออยากงีบ และหลับยาวเมื่อคุณไม่อยู่", "Naps when she likes, longer while you are away" },
+            new[] { "wake", "ตื่น", "Wake up", "หลังงีบ หรือเมื่อเมาส์ขยับ", "After a nap, or when the mouse moves" },
+        };
+        public static readonly string[][] ToyList =
+        {
+            new[] { "Yarn", "ไหมพรม", "Yarn ball" }, new[] { "Mouse", "หนูไขลาน", "Toy mouse" }, new[] { "Butterfly", "ผีเสื้อ", "Butterfly" }, new[] { "Box", "กล่อง", "Box" }, new[] { "Cushion", "เบาะ", "Cushion" },
         };
 
         public readonly Window Window;
-        readonly Settings s; readonly Sprites sprites; readonly Painter painter; readonly Action changed;
+        readonly Settings s; readonly Body body; readonly Motion motion; readonly Studio studio; readonly Action changed; readonly List<Button> toyButtons = new List<Button>();
         readonly Dictionary<string, RadioButton> poseButtons = new Dictionary<string, RadioButton>(); readonly List<RadioButton> compass = new List<RadioButton>(), coats = new List<RadioButton>();
         readonly Image cat; WriteableBitmap surface; Gdi.Bitmap canvas; Gdi.Graphics gfx;
-        string anim = "sit_loop"; double t, clock, speed = 1, petting; int dir = 7; bool playing = true, loading = true, scrubbing; TimeSpan last; Point dragFrom; int dragDir; bool dragging, moved;
+        string anim = "sit_loop"; double t, clock, speed = 1, petting; int dir = 7; double angle = -Math.PI / 4, aim = -Math.PI / 4, spin, dragAim; bool playing = true, loading = true, scrubbing; TimeSpan last; Point dragFrom; bool dragging, moved;
 
         T F<T>(string n) where T : class { return (T)Window.FindName(n); }
 
-        public MainWindow(Settings settings, Sprites sp, Action onChange)
+        public MainWindow(Settings settings, Body b3, Action onChange, Action<string> ask)
         {
-            s = settings; sprites = sp; changed = onChange; painter = new Painter(sp);
+            s = settings; body = b3; changed = onChange; motion = new Motion(b3); studio = new Studio(b3);
             using (var x = typeof(MainWindow).Assembly.GetManifestResourceStream("MainWindow.xaml")) Window = (Window)XamlReader.Load(x);
             cat = F<Image>("Cat");
             using (var ico = typeof(MainWindow).Assembly.GetManifestResourceStream("app.ico")) Window.Icon = BitmapFrame.Create(ico, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
 
-            BuildCoats(); BuildPoses(); BuildCompass();
+            BuildCoats(); BuildToys(ask); BuildPoses(); BuildCompass();
             using (var dot = Pointer.Draw(64, false)) F<Image>("LaserPic").Source = ToSource(dot);
 
             foreach (var n in new[] { "TabCat", "TabHow", "TabPose" }) F<RadioButton>(n).Checked += delegate { ShowTab(); };
@@ -64,7 +80,9 @@ namespace MeowCursor
             Swatch("ColEye", delegate { return s.Coat.Eye; }, delegate(int c) { s.Coat.Eye = c; });
             Bind("White", delegate(bool v) { s.Coat.White = v; s.Coat.Id = "custom"; });
             Bind("Enabled", delegate(bool v) { s.Enabled = v; }); Bind("HideFull", delegate(bool v) { s.HideFullscreen = v; }); Bind("AutoStart", Program.SetAutoStart);
-            Bind("ModeFollow", delegate(bool v) { s.Follow = v; }); Bind("PtrLaser", delegate(bool v) { s.Laser = v; });
+            Bind("Toys", delegate(bool v) { s.Toys = v; }); Bind("Sound", delegate(bool v) { s.Sound = v; }); F<Button>("Hear").Click += delegate { ask("meow"); };
+            F<Slider>("Volume").ValueChanged += delegate(object o, RoutedPropertyChangedEventArgs<double> e) { if (loading) return; s.Volume = (int)e.NewValue; Changed(); };
+            Bind("PtrLaser", delegate(bool v) { s.Laser = v; });
             F<Slider>("Size").ValueChanged += delegate(object o, RoutedPropertyChangedEventArgs<double> e) { if (loading) return; s.Size = (int)e.NewValue; Changed(); };
             F<Button>("Lang").Click += delegate { s.Thai = !s.Thai; Changed(); };
 
@@ -74,11 +92,11 @@ namespace MeowCursor
             for (int i = 0; i < 3; i++) { double v = new[] { .25, .5, 1 }[i]; F<RadioButton>("Sp" + i).Checked += delegate { speed = v; }; }
 
             var stage = F<Grid>("Stage");
-            stage.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { dragging = true; moved = false; dragFrom = e.GetPosition(stage); dragDir = dir; stage.CaptureMouse(); };
+            stage.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { dragging = true; moved = false; dragFrom = e.GetPosition(stage); dragAim = aim; stage.CaptureMouse(); };
             stage.MouseMove += delegate(object o, MouseEventArgs e)
             {
                 if (!dragging) return; double dx = e.GetPosition(stage).X - dragFrom.X; if (Math.Abs(dx) > 6) moved = true;
-                if (moved) SetDir(((dragDir + (int)Math.Round(dx / 45)) % 8 + 8) % 8);
+                if (moved) { aim = dragAim + dx / 70; int d = ((int)Math.Round(aim / (Math.PI / 4)) % 8 + 8) % 8; dir = d; compass[d].IsChecked = true; }
             };
             stage.MouseLeftButtonUp += delegate { if (dragging && !moved && !On("TabPose")) { petting = 3; t = 0; } dragging = false; stage.ReleaseMouseCapture(); };
 
@@ -101,7 +119,9 @@ namespace MeowCursor
             loading = true;
             F<RadioButton>("Pat" + (int)s.Coat.Pattern).IsChecked = true;
             F<CheckBox>("White").IsChecked = s.Coat.White; F<CheckBox>("Enabled").IsChecked = s.Enabled; F<CheckBox>("HideFull").IsChecked = s.HideFullscreen; F<CheckBox>("AutoStart").IsChecked = Program.GetAutoStart();
-            F<RadioButton>(s.Follow ? "ModeFollow" : "ModeCursor").IsChecked = true; F<RadioButton>(s.Laser ? "PtrLaser" : "PtrNormal").IsChecked = true;
+            F<CheckBox>("Toys").IsChecked = s.Toys; F<CheckBox>("Sound").IsChecked = s.Sound; F<Slider>("Volume").Value = s.Volume; F<TextBlock>("VolumeText").Text = s.Volume + "%";
+            F<StackPanel>("VolumeBox").IsEnabled = s.Sound; F<StackPanel>("VolumeBox").Opacity = s.Sound ? 1 : .4; foreach (var b in toyButtons) { b.IsEnabled = s.Enabled; b.Opacity = s.Enabled ? 1 : .4; }
+            F<RadioButton>(s.Laser ? "PtrLaser" : "PtrNormal").IsChecked = true;
             F<Slider>("Size").Value = s.Size; F<TextBlock>("SizeText").Text = s.Size + " px";
             Paint("ColBase", s.Coat.Base); Paint("ColMark", s.Coat.Mark); Paint("ColMark2", s.Coat.Mark2); Paint("ColEye", s.Coat.Eye);
             F<Button>("ColMark").Visibility = s.Coat.Pattern == Pattern.Solid ? Visibility.Collapsed : Visibility.Visible;
@@ -116,8 +136,9 @@ namespace MeowCursor
         {
             Translate(Window);
             F<Button>("Lang").Content = s.Thai ? "English" : "ไทย"; F<Button>("Play").Content = playing ? s.L("หยุด", "Pause") : s.L("เล่น", "Play");
-            F<TextBlock>("Status").Text = !s.Enabled ? s.L("ตอนนี้แมวพักอยู่", "The cat is taking a break") : s.Follow ? s.L("กำลังไล่ตามเมาส์ของคุณ", "Chasing your pointer") : s.L("กำลังเป็นเคอร์เซอร์ของคุณ", "Being your pointer");
+            F<TextBlock>("Status").Text = !s.Enabled ? s.L("ตอนนี้แมวพักอยู่", "The cat is taking a break") : s.L("อยู่บนหน้าจอ ทำอะไรก็ได้ตามใจ", "Out on your screen, doing as she likes");
             foreach (var p in PoseList) { poseButtons[p[0]].Content = s.L(p[1], p[2]); if (p[0] == anim) F<TextBlock>("PoseHint").Text = s.L(p[3], p[4]); }
+            for (int i = 0; i < ToyList.Length; i++) ((TextBlock)((StackPanel)toyButtons[i].Content).Children[1]).Text = s.L(ToyList[i][1], ToyList[i][2]);
             for (int i = 0; i < coats.Count; i++) { string n = s.L(Coat.Presets[i].Th, Coat.Presets[i].En); ((TextBlock)((StackPanel)coats[i].Content).Children[1]).Text = n; System.Windows.Automation.AutomationProperties.SetName(coats[i], n); }
         }
         /// <summary>Tag="ไทย|English" on any text or button supplies both languages.</summary>
@@ -141,15 +162,26 @@ namespace MeowCursor
 
         void BuildCoats()
         {
+            var pose = new Motion(body); for (int i = 0; i < 40; i++) pose.Preview(.05, "sit_loop", 0, -Math.PI / 4, 0);
             foreach (var c in Coat.Presets)
             {
-                var coat = c; Gdi.Rectangle r; var px = sprites.Paint(sprites.Anims["sit_loop"], 7, 0, coat, out r);
-                var img = new Image { Source = BitmapSource.Create(r.Width, r.Height, 96, 96, PixelFormats.Pbgra32, null, px, r.Width * 4), Height = 74, HorizontalAlignment = HorizontalAlignment.Center };
+                var coat = c; var img = new Image { Height = 74, HorizontalAlignment = HorizontalAlignment.Center };
+                using (var crop = new Gdi.Bitmap(180, 214, Gdi.Imaging.PixelFormat.Format32bppPArgb)) { using (var g = Gdi.Graphics.FromImage(crop)) { var pic = studio.Draw(pose, coat, 140, 0, 0); g.DrawImageUnscaled(pic, 78 - studio.AX, 178 - studio.AY); } img.Source = ToSource(crop); }
                 RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                 var sp = new StackPanel(); sp.Children.Add(img); sp.Children.Add(new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, FontSize = 12.5, Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
                 var b = new RadioButton { Style = (Style)Window.FindResource("Card"), GroupName = "coat", Content = sp, Padding = new Thickness(2, 8, 2, 7), Margin = new Thickness(0, 0, 8, 8), HorizontalContentAlignment = HorizontalAlignment.Center };
                 b.Click += delegate { s.Coat = coat.Clone(); Changed(); };
                 F<UniformGrid>("Coats").Children.Add(b); coats.Add(b);
+            }
+        }
+        void BuildToys(Action<string> ask)
+        {
+            foreach (var t in ToyList)
+            {
+                string name = t[0]; var kind = (Toy)Enum.Parse(typeof(Toy), name); var img = new Image { Height = 54, HorizontalAlignment = HorizontalAlignment.Center }; RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                using (var pic = new Gdi.Bitmap(200, 170, Gdi.Imaging.PixelFormat.Format32bppPArgb)) { using (var g = Gdi.Graphics.FromImage(pic)) { float u = kind == Toy.Box || kind == Toy.Cushion ? 130 : 190; for (int half = 0; half < 2; half++) Toys.Draw(g, kind, 100, kind == Toy.Butterfly ? 165 : 135, kind == Toy.Butterfly ? 170 : u, .3, half == 1); } img.Source = ToSource(pic); }
+                var sp = new StackPanel(); sp.Children.Add(img); sp.Children.Add(new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, FontSize = 12.5, Margin = new Thickness(0, 2, 0, 0) });
+                var b = new Button { Style = (Style)Window.FindResource("Plain"), Content = sp, Padding = new Thickness(2, 6, 2, 7), Margin = new Thickness(0, 0, 8, 0) }; b.Click += delegate { ask(name); }; F<UniformGrid>("ToyButtons").Children.Add(b); toyButtons.Add(b);
             }
         }
         void BuildPoses()
@@ -171,12 +203,12 @@ namespace MeowCursor
             }
             compass.AddRange(byDir); SetDir(dir);
         }
-        void SetDir(int d) { dir = d; compass[d].IsChecked = true; }
+        void SetDir(int d) { dir = d; aim = angle + Motion.Wrap(d * Math.PI / 4 - angle); compass[d].IsChecked = true; }
         void SetAnim(string n)
         {
-            anim = n; t = 0; poseButtons[n].IsChecked = true; scrubbing = true; F<Slider>("Scrub").Maximum = sprites.Anims[n].Frames - 1; F<Slider>("Scrub").Value = 0; scrubbing = false;
+            anim = n; t = 0; poseButtons[n].IsChecked = true; scrubbing = true; F<Slider>("Scrub").Maximum = body.Clips[n].Frames - 1; F<Slider>("Scrub").Value = 0; scrubbing = false;
         }
-        void StepFrame(int d) { playing = false; int n = sprites.Anims[anim].Frames; t = ((Math.Floor(t) + d) % n + n) % n; Texts(); }
+        void StepFrame(int d) { playing = false; int n = body.Clips[anim].Frames; t = ((Math.Floor(t) + d) % n + n) % n; Texts(); }
 
         // ---------------------------------------------------------------- live preview
         void Tick(TimeSpan now)
@@ -184,7 +216,7 @@ namespace MeowCursor
             if (now == last) return; double dt = Math.Min(.1, (now - last).TotalSeconds); last = now;
             if (!Window.IsVisible || Window.WindowState == WindowState.Minimized) return;
             clock += dt; bool poses = On("TabPose"); if (petting > 0) petting -= dt;
-            var a = sprites.Anims[petting > 0 && !poses ? "purr" : anim];
+            var a = body.Clips[petting > 0 && !poses ? "purr" : anim];
             if (playing || !poses) t += dt * a.Fps * (poses ? speed : 1);
             if (t >= a.Frames + (a.Loop ? 0 : a.Fps * .6)) t = a.Loop ? t % a.Frames : 0;         // one-shots pause briefly, then replay
             int f = Math.Min((int)t, a.Frames - 1);
@@ -198,9 +230,9 @@ namespace MeowCursor
                 canvas = new Gdi.Bitmap(w, h, Gdi.Imaging.PixelFormat.Format32bppPArgb); gfx = Gdi.Graphics.FromImage(canvas);
                 surface = new WriteableBitmap(w, h, 96 * k, 96 * k, PixelFormats.Pbgra32, null); cat.Source = surface;
             }
-            painter.Use(s.Coat, 1.5 * k); gfx.Clear(Gdi.Color.Transparent);
-            painter.Draw(gfx, a, dir, f, w / 2, (int)(h * .74));
-            Fx.Draw(gfx, a.Name, Math.Min(t, a.Frames - .01), a.Frames, dir, clock, w / 2, (int)(h * .74), (float)(192 * k), s.Thai);
+            Motion.Spring(ref angle, ref spin, aim, 12, Math.Max(.001, dt)); motion.Preview(Math.Max(.001, dt), a.Name, Math.Min(t, a.Loop ? t : a.Frames - 1), angle, spin); float u = (float)(192 * k);
+            var pic = studio.Draw(motion, s.Coat, u, 0, 0); gfx.Clear(Gdi.Color.Transparent); gfx.DrawImageUnscaled(pic, w / 2 - studio.AX, (int)(h * .74) - studio.AY);
+            Fx.Draw(gfx, a.Name, Math.Min(t, a.Frames - .01), a.Frames, motion, clock, w / 2, (int)(h * .74), u, s.Thai);
             gfx.Flush(Gdi.Drawing2D.FlushIntention.Sync);
             var d = canvas.LockBits(new Gdi.Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, Gdi.Imaging.PixelFormat.Format32bppPArgb);
             surface.WritePixels(new Int32Rect(0, 0, w, h), d.Scan0, d.Stride * h, d.Stride); canvas.UnlockBits(d);

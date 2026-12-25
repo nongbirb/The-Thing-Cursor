@@ -9,9 +9,9 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Meow Cursor")]
 [assembly: AssemblyProduct("Meow Cursor")]
-[assembly: AssemblyDescription("A little cat that lives on your mouse pointer")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyDescription("A little cat with a mind of her own that chases your mouse pointer")]
+[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyFileVersion("2.0.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace MeowCursor
@@ -19,7 +19,7 @@ namespace MeowCursor
     static class Program
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "MeowCursor";
-        static Settings settings; static Overlay overlay; static MainWindow window; static Forms.NotifyIcon tray; static Sprites sprites; static string path;
+        static Settings settings; static Overlay overlay; static MainWindow window; static Forms.NotifyIcon tray; static Body body; static string path;
 
         [STAThread]
         static int Main(string[] args)
@@ -35,7 +35,10 @@ namespace MeowCursor
                 if (!first) { show.Set(); return 0; }                // already running: ask it to open its window
                 Pointer.Restore();                                   // in case an earlier run was cut short
                 path = Settings.DefaultPath; bool fresh = !File.Exists(path);
-                settings = Settings.Load(path); sprites = Sprites.FromResource(); overlay = new Overlay(sprites, settings);
+                settings = Settings.Load(path); body = Body.FromResource();
+                try { new Studio(body).Dispose(); }
+                catch (NotSupportedException e) { MessageBox.Show(settings.L("แมวต้องใช้การ์ดจอที่รองรับ OpenGL 3.3 ลองอัปเดตไดรเวอร์การ์ดจอแล้วเปิดใหม่", "The cat needs a graphics card with OpenGL 3.3. Try updating the graphics driver.") + "\n\n" + e.Message, "Meow Cursor"); return 1; }
+                overlay = new Overlay(body, settings);
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 AppDomain.CurrentDomain.UnhandledException += delegate { Pointer.Restore(); };
                 app.SessionEnding += delegate { quitting = true; overlay.Stop(); };
@@ -55,7 +58,7 @@ namespace MeowCursor
         {
             if (window == null)
             {
-                window = new MainWindow(settings, sprites, Changed);
+                window = new MainWindow(settings, body, Changed, overlay.Ask);
                 window.Window.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e)
                 {
                     if (quitting) return;
@@ -78,8 +81,9 @@ namespace MeowCursor
                 Item(menu.Items, settings.L("ตั้งค่า…", "Settings…"), false, Show);
                 Item(menu.Items, settings.L("แสดงแมว", "Show the cat"), settings.Enabled, delegate { settings.Enabled = !settings.Enabled; });
                 menu.Items.Add(new Forms.ToolStripSeparator());
-                Item(menu.Items, settings.L("แมวเป็นเคอร์เซอร์", "Cat is the pointer"), !settings.Follow, delegate { settings.Follow = false; });
-                Item(menu.Items, settings.L("แมววิ่งตามเมาส์", "Cat chases the pointer"), settings.Follow, delegate { settings.Follow = true; });
+                var toys = new Forms.ToolStripMenuItem(settings.L("ให้ของเล่น", "Give her a toy")); menu.Items.Add(toys);
+                foreach (var t in MainWindow.ToyList) { var name = t[0]; Item(toys.DropDownItems, settings.L(t[1], t[2]), false, delegate { overlay.Ask(name); }); }
+                Item(menu.Items, settings.L("เปิดเสียงแมว", "Sound"), settings.Sound, delegate { settings.Sound = !settings.Sound; });
                 menu.Items.Add(new Forms.ToolStripSeparator());
                 Item(menu.Items, settings.L("จุดเลเซอร์แดง", "Red laser dot"), settings.Laser, delegate { settings.Laser = true; });
                 Item(menu.Items, settings.L("เมาส์ปกติ", "Normal arrow"), !settings.Laser, delegate { settings.Laser = false; });

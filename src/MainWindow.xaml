@@ -77,7 +77,7 @@
         <TextBlock Text="Meow Cursor" FontSize="24" FontWeight="Bold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
         <TextBlock x:Name="Status" Foreground="#4D5750" Margin="0,2,0,0" TextWrapping="Wrap"/>
       </StackPanel>
-      <TextBlock Margin="28,22" VerticalAlignment="Bottom" Foreground="#4D5750" FontSize="12.5" TextWrapping="Wrap" Tag="ลากเพื่อหมุนตัวแมว คลิกเพื่อลูบหัว|Drag to turn the cat. Click to pet it."/>
+      <TextBlock Margin="28,22" VerticalAlignment="Bottom" Foreground="#4D5750" FontSize="12.5" TextWrapping="Wrap" Tag="ลากเพื่อหมุนตัวแมว คลิกเพื่อลูบหัว|Drag to turn the cat. Click to pet her."/>
     </Grid>
 
     <!-- panels -->
@@ -114,11 +114,13 @@
 
           <StackPanel x:Name="PageHow" Visibility="Collapsed">
             <CheckBox x:Name="Enabled" Style="{StaticResource Switch}" Margin="0,16,0,0" Tag="ให้แมวออกมาบนหน้าจอ (Ctrl+Alt+M)|Show the cat on screen (Ctrl+Alt+M)"/>
-            <TextBlock Style="{StaticResource H}" Tag="แมวทำหน้าที่อะไร|What the cat does"/>
-            <UniformGrid Columns="2" Margin="0,0,-10,0">
-              <RadioButton x:Name="ModeCursor" Style="{StaticResource Card}" GroupName="mode"><StackPanel><TextBlock FontWeight="SemiBold" Tag="เป็นเคอร์เซอร์|Be the pointer"/><TextBlock Style="{StaticResource Note}" Tag="ติดไปกับเมาส์ทุกที่|Sticks to your mouse everywhere"/></StackPanel></RadioButton>
-              <RadioButton x:Name="ModeFollow" Style="{StaticResource Card}" GroupName="mode"><StackPanel><TextBlock FontWeight="SemiBold" Tag="วิ่งไล่ตามเมาส์|Chase the pointer"/><TextBlock Style="{StaticResource Note}" Tag="เดินหรือวิ่งตาม แล้วนั่งรอข้างๆ|Runs after it, then waits beside it"/></StackPanel></RadioButton>
-            </UniformGrid>
+            <TextBlock Style="{StaticResource Note}" Margin="0,2,0,0" Tag="เมื่อคุณขยับเมาส์ แมวจะวิ่งไล่ พอคุณหยุดหรือพิมพ์งาน แมวจะเดินเล่นและทำอะไรก็ได้ตามใจ|She chases your mouse when it moves. When it rests, or while you type, she wanders off and does as she likes."/>
+            <TextBlock Style="{StaticResource H}" Tag="ให้ของเล่น|Give her a toy"/>
+            <UniformGrid x:Name="ToyButtons" Columns="5" Margin="0,0,-8,0"/>
+            <CheckBox x:Name="Toys" Style="{StaticResource Switch}" Margin="0,12,0,0" Tag="ให้ของเล่นโผล่มาเองบ้าง|Let toys pop up by themselves"/>
+            <TextBlock Style="{StaticResource H}" Tag="เสียง|Voice"/>
+            <CheckBox x:Name="Sound" Style="{StaticResource Switch}" Margin="0" Tag="ให้แมวร้องและคราง|Let her meow and purr"/>
+            <StackPanel x:Name="VolumeBox"><DockPanel Margin="0,8,0,0"><Button x:Name="Hear" DockPanel.Dock="Right" Style="{StaticResource Plain}" Margin="14,0,0,0" Tag="ลองฟัง|Hear a meow"/><TextBlock x:Name="VolumeText" DockPanel.Dock="Right" VerticalAlignment="Center" Width="38" TextAlignment="Right" Foreground="{StaticResource Soft}"/><Slider x:Name="Volume" Minimum="5" Maximum="100" Margin="-9,0,0,0"/></DockPanel></StackPanel>
             <TextBlock Style="{StaticResource H}" Tag="จุดชี้ตำแหน่ง|Pointer"/>
             <UniformGrid Columns="2" Margin="0,0,-10,0">
               <RadioButton x:Name="PtrLaser" Style="{StaticResource Card}" GroupName="ptr"><StackPanel Orientation="Horizontal"><Image x:Name="LaserPic" Width="30" Height="30" Margin="-4,0,8,0"/><TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Tag="เลเซอร์แดง|Red laser dot"/></StackPanel></RadioButton>

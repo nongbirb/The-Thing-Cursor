@@ -37,7 +37,8 @@ namespace MeowCursor
 
     sealed class Settings
     {
-        public bool Enabled = true, Follow = false, Laser = true, HideFullscreen = true, Thai = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "th";
+        public bool Enabled = true, Toys = true, Sound = true, Laser = true, HideFullscreen = true, Thai = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "th";
+        public int Volume = 50;                       // of her voice, 0-100
         public int Size = 88;                         // height of a standing cat in px at 100% scaling
         public Coat Coat = Coat.Presets[0].Clone();
 
@@ -51,7 +52,7 @@ namespace MeowCursor
         public string Serialize()
         {
             return string.Join("\r\n", new[] {
-                "enabled=" + Enabled, "follow=" + Follow, "laser=" + Laser, "hideFullscreen=" + HideFullscreen, "thai=" + Thai, "size=" + Size,
+                "enabled=" + Enabled, "toys=" + Toys, "sound=" + Sound, "volume=" + Volume, "laser=" + Laser, "hideFullscreen=" + HideFullscreen, "thai=" + Thai, "size=" + Size,
                 "coat=" + Coat.Id, "pattern=" + Coat.Pattern, "base=" + Coat.Base.ToString("X6"), "mark=" + Coat.Mark.ToString("X6"),
                 "mark2=" + Coat.Mark2.ToString("X6"), "eye=" + Coat.Eye.ToString("X6"), "white=" + Coat.White });
         }
@@ -66,10 +67,11 @@ namespace MeowCursor
                 int i = line.IndexOf('=');
                 if (i > 0) d[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
             }
-            Bool(d, "enabled", ref s.Enabled); Bool(d, "follow", ref s.Follow); Bool(d, "laser", ref s.Laser);
+            Bool(d, "enabled", ref s.Enabled); Bool(d, "toys", ref s.Toys); Bool(d, "sound", ref s.Sound); Bool(d, "laser", ref s.Laser);
             Bool(d, "hideFullscreen", ref s.HideFullscreen); Bool(d, "thai", ref s.Thai); Bool(d, "white", ref s.Coat.White);
             string v; int n; Pattern p;
             if (d.TryGetValue("size", out v) && int.TryParse(v, out n)) s.Size = Math.Max(MinSize, Math.Min(MaxSize, n));
+            if (d.TryGetValue("volume", out v) && int.TryParse(v, out n)) s.Volume = Math.Max(0, Math.Min(100, n));
             if (d.TryGetValue("coat", out v)) s.Coat.Id = v;
             if (d.TryGetValue("pattern", out v) && Enum.TryParse(v, out p) && Enum.IsDefined(typeof(Pattern), p)) s.Coat.Pattern = p;
             Hex(d, "base", ref s.Coat.Base); Hex(d, "mark", ref s.Coat.Mark); Hex(d, "mark2", ref s.Coat.Mark2); Hex(d, "eye", ref s.Coat.Eye);

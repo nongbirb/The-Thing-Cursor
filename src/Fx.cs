@@ -10,12 +10,14 @@ namespace MeowCursor
         const double Tau = Math.PI * 2;
         static readonly Color Ink = Color.FromArgb(43, 29, 22);
 
-        public static void Draw(Graphics g, string anim, double t, int frames, int dir, double clock, float x, float y, float u, bool thai)
+        public static bool Has(string anim) { return anim == "purr" || anim == "sleep" || anim == "dizzy" || anim == "load" || anim == "meow" || anim == "both" || anim == "startle" || anim == "sneeze" || anim.StartsWith("tap"); }
+
+        public static void Draw(Graphics g, string anim, double t, int frames, Motion cat, double clock, float x, float y, float u, bool thai)
         {
             // u: px per art unit (a standing cat is about 1.17 units tall on screen)
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            float fx = (float)Math.Sin(dir * Math.PI / 4), fy = (float)Math.Cos(dir * Math.PI / 4) * .45f;       // forward, on screen
-            float hx = x + fx * .27f * u, hy = y + (fy * .27f - .66f) * u;                                       // middle of the head
+            float fx = (float)Math.Sin(cat.Angle), fy = (float)Math.Cos(cat.Angle) * .45f;       // forward, on screen
+            float hx = x + cat.HeadX * u, hy = y + Math.Max(-.86f, cat.HeadY - .07f) * u;                             // middle of the head
             float p = (float)(t / frames);
             switch (anim)
             {
@@ -42,14 +44,29 @@ namespace MeowCursor
                         Letter(g, "z", hx + (.18f + q * .26f + .03f * (float)Math.Sin(q * 9)) * u, hy + (.02f - q * .52f) * u, (.10f + .10f * q) * u, Fade(q));
                     }
                     break;
+                case "startle":
+                    if (p > .10f && p < .78f)
+                    {
+                        float q = Math.Min(1, (p - .10f) / .08f), al = p > .68f ? (.78f - p) / .10f : 1;
+                        for (int i = -1; i <= 1; i += 2) using (var path = new GraphicsPath())
+                        {
+                            float cx = hx + i * .06f * u, top = hy - (.74f + .06f * q) * u, h = .20f * u * q;
+                            using (var m = new Matrix()) { path.AddPolygon(new[] { new PointF(cx - .028f * u, top), new PointF(cx + .028f * u, top), new PointF(cx + .012f * u, top + h), new PointF(cx - .012f * u, top + h) }); path.AddEllipse(cx - .022f * u, top + h + .02f * u, .044f * u, .044f * u); m.RotateAt(i * 12, new PointF(cx, top + h)); path.Transform(m); }
+                            Outlined(g, path, Color.FromArgb(226, 57, 47), .05f * u, al);
+                        }
+                    }
+                    break;
+                case "sneeze":
+                    if (p > .54f && p < .86f)
+                    {
+                        float q = (p - .54f) / .32f;
+                        for (int i = 0; i < 5; i++) { float a = (i - 2) * .42f, r = (.16f + q * .34f) * u, z = (.045f - .02f * q) * u, dx = fx * (float)Math.Cos(a) - (float)Math.Sin(a) * .6f, dy = fy + (float)Math.Sin(a) * .35f + .12f; using (var path = new GraphicsPath()) { path.AddEllipse(hx + fx * .18f * u + dx * r - z, hy + .24f * u + dy * r - z, z * 2, z * 2); Outlined(g, path, Color.FromArgb(150, 200, 236), .035f * u, 1 - q); } }
+                    }
+                    break;
                 case "dizzy":
                     if (p > .30f && p < .90f)
                     {
-                        // the head lands beside the feet once the cat flops over; its place depends on the facing
-                        double a = dir * Math.PI / 4; float flop = p < .56f ? 0 : 1;
-                        float rx = .36f, ry = -.30f;                                     // head in cat space (right, back)
-                        float sx = (float)(rx * Math.Cos(a) - ry * Math.Sin(a)), sy = (float)(rx * Math.Sin(a) + ry * Math.Cos(a));
-                        float cx = flop > 0 ? x + sx * u : hx, cy = flop > 0 ? y - (sy * .45f + .42f) * u : hy - .36f * u;
+                        float cx = hx, cy = hy - (p < .56f ? .36f : .24f) * u;
                         for (int i = 0; i < 4; i++)
                         {
                             double w = clock * 5 + i * Tau / 4;
@@ -70,7 +87,7 @@ namespace MeowCursor
                     if (p > .20f && p < .92f)
                     {
                         float q = Math.Min(1, (p - .20f) / .12f), pop = q < 1 ? .5f + .6f * q : 1 + .03f * (float)Math.Sin(clock * 18), al = p > .82f ? (.92f - p) / .10f : 1;
-                        Bubble(g, thai ? "เหมียว!" : "MEOW!", hx + (dir >= 5 || dir == 0 ? -.12f : .12f) * u, hy - .62f * u, u * pop, al);
+                        Bubble(g, thai ? "เหมียว!" : "MEOW!", hx + (fx < .1f ? -.12f : .12f) * u, hy - .62f * u, u * pop, al);
                     }
                     break;
             }

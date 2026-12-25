@@ -66,6 +66,9 @@ REAR = feet(P(bz=.055, by=.09, bp=-42, neck=14, head=20, tb=14, tbend=.6), f=(.0
 FLOP = feet(P(roll=100, rpz=0, rz=.235, rx=-.40, ry=-.12, neck=-14, head=-8, hr=-10, hips=-8, tbend=.8, tb=-30, tsb=8, ts=5, eye=3, earp=-10, mo=.45),
             f=(.03, -.13, .03, 25), h=(.03, .06, .02, -30))
 A = {}
+FPS = dict(idle=12, walk=24, run=24, sit=24, sit_loop=12, load=20, lie=20, lie_loop=10, sleep_in=18, sleep=12, wake=20, tap_l=30, tap_r=30,
+           both=28, roll=30, dizzy=24, purr=16, stretch=20, meow=22, grab=18,
+           groom=16, scratch=24, yawn=16, loaf=10, stalk=24, pounce=26, leap=24, tail=22, belly=18, startle=22, sneeze=20, stare=12)
 def anim(name, frames, loop):
     def deco(fn): A[name] = (frames, loop, fn); return fn
     return deco
@@ -190,13 +193,12 @@ def _(t):
         p = add(p, hr=5 * w, fLz=.02 * w, fRz=-.02 * w, hLz=.015 * w, tc=4 * w)
     return p
 
-@anim('purr', 32, True)
+@anim('purr', 40, True)
 def _(t):
-    w = TAU * t
-    p = P(STAND, eye=1, br=3 * sin(w), bx=.010 * sin(w), hr=13 * sin(w), hy=7 * sin(w + .5), head=-6, bz=.006 * sin(2 * w),
-          ts=9 * sin(w - .8), tc=3 + 1.5 * sin(8 * w), tb=5, earp=7)
-    k = .028 * max(0, sin(w)); j = .028 * max(0, -sin(w))                      # kneading paws
-    return P(p, fLz=k, fRz=j)
+    w = TAU * t * 2                                                             # two sways while she turns once around
+    p = P(STAND, eye=1, br=3 * sin(w), bx=.010 * sin(w), hr=11 * sin(w), hy=9, head=-6, bz=.006 * sin(2 * w),
+          ts=9 * sin(w - .8), tc=3 + 1.5 * sin(6 * w), tb=5, earp=7, yaw=-360 * t)
+    return P(p, fLz=.030 * max(0, sin(w)), fRz=.030 * max(0, -sin(w)), hLz=.022 * max(0, -sin(w)), hRz=.022 * max(0, sin(w)))
 
 @anim('stretch', 34, False)
 def _(t):
@@ -215,6 +217,84 @@ def _(t):
     w = TAU * t
     p = feet(P(BOW, bz=-.095, bp=15), f=(-.035, -.150, .012, 12), h=(0, .0, 0))
     return add(p, hipy=6 * sin(w), tsb=12 * sin(w - .7), ts=7 * sin(w - 1.4), hr=3 * sin(w), bz=.005 * sin(2 * w))
+
+# ------------------------------------------------------------------ things she does by herself
+@anim('groom', 40, True)
+def _(t):
+    lick = max(0, sin(TAU * 5 * t))                                             # five licks, then a wipe over the ear
+    wipe = bump(t, .58, .98)
+    p = P(breathe(SIT, t), head=SIT['head'] + 14 - 10 * wipe + 5 * lick * (1 - wipe), hy=8, hr=8 + 12 * wipe, eye=2 if wipe < .15 else 1, mo=0, ts=9 + 4 * sin(TAU * t))
+    return P(p, fLx=-.05 + .11 * wipe, fLy=-.20, fLz=.53 + .17 * wipe + .025 * lick * (1 - wipe), fLp=-80)
+
+@anim('scratch', 12, True)
+def _(t):
+    k = sin(TAU * 2 * t)
+    p = P(SIT, bp=-32, bz=-.075, br=-16, bx=-.03, neck=30, head=26, hr=34 + 3 * k, hy=24, eye=2, earLt=14 * k, ts=9)
+    return P(p, hLx=.150, hLy=-.36 + .02 * k, hLz=.36 + .05 * k, hLp=-50)
+
+@anim('yawn', 26, False)
+def _(t):
+    big = P(SIT, head=SIT['head'] - 26, neck=SIT['neck'] - 6, eye=2, mo=1, earp=16, bz=SIT['bz'] + .008)
+    return keys(t, (0, SIT), (.16, P(SIT, open=.5, head=SIT['head'] + 4)), (.42, big, out), (.66, P(big, hr=6)), (.82, P(SIT, open=.3)), (1, SIT))
+
+LOAF = feet(P(bz=-.195, bp=-7, neck=9, head=8, spine=4, tbend=.05, tb=-24, drop=42, tsb=34, ts=36), f=(-.045, .075, .02), h=(.02, -.115, 0))
+@anim('loaf', 48, True)
+def _(t):
+    p = add(breathe(LOAF, t, 2, .9), hr=2 * sin(TAU * t), ts=2 * sin(TAU * t))
+    p['open'] = .42 * blink(t, .5, w=.16) + .02; p['earRt'] = 14 * bump(t, .2, .28)
+    return p
+
+STALK = feet(P(bz=-.125, bp=9, by=-.01, chest=5, neck=-7, head=-9, tb=-24, tbend=.75, earp=-6), f=(-.01, -.075, 0), h=(.01, -.01, 0))
+@anim('stalk', 12, True)
+def _(t):
+    w = TAU * t
+    return P(STALK, hipy=13 * sin(w), bx=.012 * sin(w), br=4 * sin(w), tsb=-15 * sin(w), ts=8 * sin(w - 1), hLz=.018 * max(0, sin(w)), hRz=.018 * max(0, -sin(w)))
+
+@anim('pounce', 16, False)
+def _(t):
+    fly = feet(P(bz=.08, rz=.09, bp=-20, spine=-6, neck=2, head=8, hips=10, tb=-14, tbend=.8, earp=14), f=(-.01, -.21, .13, -25), h=(0, .16, .05, 40))
+    land = feet(P(bz=-.07, bp=17, neck=-14, head=-4, tb=16, tbend=.8), f=(-.035, -.15, 0), h=(0, -.03, 0))
+    return keys(t, (0, STALK), (.16, P(STALK, bz=-.15)), (.46, fly, out), (.70, land, lambda x: x * x), (.84, land), (1, STAND))
+
+@anim('leap', 20, False)
+def _(t):
+    air = feet(P(rz=.17, bz=.09, by=.06, bp=-50, neck=8, head=12, tb=-26, tbend=.45, earp=8), f=(.015, -.10, .52, -50), h=(0, .05, .04, 38))
+    crouch = P(STAND, bz=-.10, bp=-6, head=-14, tb=-12)
+    return keys(t, (0, STAND), (.20, crouch), (.46, air, out), (.58, P(air, fLz=.44, fRz=.56)), (.78, P(STAND, bz=-.09, bp=6), lambda x: x * x), (1, STAND))
+
+@anim('tail', 24, True)
+def _(t):
+    w = TAU * 4 * t
+    p = P(gait(t * 4 % 1, .07, .06, dict(hL=0, fL=.5, hR=.5, fR=0), .5), bz=-.03 + .012 * sin(2 * w), hy=48, neck=10, head=6, hr=-10, spiney=22, hipy=-30,
+          tbend=.35, tb=-42, tsb=-38, ts=-22 + 5 * sin(w), earp=8)
+    return P(p, yaw=360 * t, br=-7)
+
+@anim('belly', 60, False)
+def _(t):
+    side = P(FLOP, eye=0, mo=0)
+    back = feet(P(FLOP, roll=128, rz=.25, rx=-.44, neck=-8, head=4, hr=-34, hy=-8, eye=1, mo=0, tb=-20), f=(.0, -.05, .16, 60), h=(.02, .02, .10, 30))
+    p = keys(t, (0, STAND), (.10, LIE), (.22, side, lambda x: x * x), (.32, back), (.74, back), (.84, side), (.93, LIE), (1, STAND))
+    if .32 < t < .74:
+        w = TAU * (t - .32) / .42 * 3
+        p = add(p, roll=7 * sin(w), hr=8 * sin(w + .6), ts=12 * sin(w), fLz=.05 * sin(2 * w), fRz=-.05 * sin(2 * w), hLz=-.035 * sin(2 * w), hRz=.035 * sin(2 * w))
+    return p
+
+@anim('startle', 26, False)
+def _(t):
+    arch = feet(P(bz=.150, spine=36, chest=24, hips=-52, neck=-34, head=-8, tb=30, tbend=.75, earp=34), f=(-.02, .075, 0), h=(-.02, -.095, 0))
+    p = keys(t, (0, STAND), (.14, P(arch, rz=.15), out), (.26, arch, lambda x: x * x), (.74, arch), (1, STAND))
+    return add(p, bx=.006 * sin(t * 95) * bump(t, .2, .8), tc=2 * sin(t * 70) * bump(t, .2, .8))
+
+@anim('sneeze', 22, False)
+def _(t):
+    up = P(STAND, head=-18, neck=-8, eye=2, mo=.35, earp=10, bz=.01)
+    choo = P(STAND, head=26, neck=16, chest=6, eye=2, mo=.25, earp=26, bz=-.045, tb=16)
+    return keys(t, (0, STAND), (.22, P(up, head=-9, mo=.2)), (.30, P(up, head=-6)), (.48, up), (.56, choo, out), (.70, choo), (.84, P(STAND, hr=9, eye=2)), (1, STAND))
+
+@anim('stare', 48, True)
+def _(t):
+    p = breathe(SIT, t, 1, .6)
+    return add(p, hr=17 * (ease(t * 5) - ease((t - .75) * 5)), head=-9, ts=0, earLt=10 * bump(t, .4, .47))
 
 # ------------------------------------------------------------------ pose -> bones
 def rot(p=0, y=0, r=0):
