@@ -316,11 +316,11 @@ def build_nyaoha():
         ef_sp = [(s*.160, -.218, .805), (s*.198, -.214, .925), (s*.244, -.208, 1.052), (s*.268, -.202, 1.135)]
         bind_single(make_loft_petal(f'EarFront_{k}', ef_sp, [.140, .128, .080, .016], [.036, .032, .022, .008],
                                     M['NyaohaGreen'], segs_u=14, ref_vec=(0, -1, 0), subsurf=1), 'ear.' + k)
-        # Inner pale-mint ear triangle + crisp dark-green border
-        p_a = Vector((s*.115, -.252, .860)); p_b = Vector((s*.236, -.244, .827)); p_c = Vector((s*.246, -.234, 1.048))
+        # Inner pale-mint ear triangle + crisp dark-green border (cleanly proud of EarFront -> zero speckles!)
+        p_a = Vector((s*.115, -.258, .860)); p_b = Vector((s*.236, -.250, .827)); p_c = Vector((s*.246, -.240, 1.048))
         tri_pts = [p_a, p_b, p_c]
         bm_e = bmesh.new()
-        vc = bm_e.verts.new((p_a + p_b + p_c) / 3.0 + Vector((0, -0.006, 0)))
+        vc = bm_e.verts.new((p_a + p_b + p_c) / 3.0 + Vector((0, -0.010, 0)))
         vr = [bm_e.verts.new(p) for p in tri_pts]
         for i in range(3): bm_e.faces.new((vc, vr[i], vr[(i + 1) % 3]))
         bmesh.ops.recalc_face_normals(bm_e, faces=bm_e.faces)
@@ -329,35 +329,30 @@ def build_nyaoha():
         bind_single(eo, 'ear.' + k)
         # Border ribbon as mesh
         ec = bpy.data.curves.new(f'EarBord_{k}', 'CURVE'); ec.dimensions = '3D'
-        ec.bevel_depth = 0.0060; ec.bevel_resolution = 3; ec.use_fill_caps = True
+        ec.bevel_depth = 0.0062; ec.bevel_resolution = 3; ec.use_fill_caps = True
         sp = ec.splines.new('POLY'); sp.points.add(2); sp.use_cyclic_u = True
-        for i, p in enumerate(tri_pts): sp.points[i].co = (p.x, p.y - 0.006, p.z, 1.0)
+        for i, p in enumerate(tri_pts): sp.points[i].co = (p.x, p.y - 0.008, p.z, 1.0)
         eb_obj = link(bpy.data.objects.new(f'EarBord_{k}', ec)); eb_obj.data.materials.append(M['NyaohaDark'])
         bpy.context.view_layer.objects.active = eb_obj; eb_obj.select_set(True)
         bpy.ops.object.convert(target='MESH'); eb_obj.select_set(False)
         bind_single(eb_obj, 'ear.' + k)
 
-    # ------------------------------------------------------------------ 4. Sculpted 3D Layered Leaf Collar (weighted to chest + neck)
+    # ------------------------------------------------------------------ 4. Sculpted 3D Layered Leaf Collar (bound to 'head' right under chin -> stays 100% proud & visible in BOTH standing and sitting!)
     collar_objs = []
-    for ang_deg, len_f, drop_z in [(-68, 0.92, 0.41), (-34, 1.00, 0.355), (0, 1.06, 0.325), (34, 1.00, 0.355), (68, 0.92, 0.41)]:
+    for ang_deg, len_f, drop_z in [(-72, 0.94, 0.425), (-36, 1.02, 0.375), (0, 1.08, 0.348), (36, 1.02, 0.375), (72, 0.94, 0.425)]:
         rad = math.radians(ang_deg); sx, cy = math.sin(rad), -math.cos(rad)
-        sp = [(sx*.09, -.175 + cy*.07, .495), (sx*.16*len_f, -.175 + cy*.16*len_f, .435),
-              (sx*.225*len_f, -.175 + cy*.225*len_f, drop_z + .03), (sx*.255*len_f, -.175 + cy*.245*len_f, drop_z)]
-        collar_objs.append(make_loft_petal(f'Col_{ang_deg}', sp, [.060, .074, .050, .008], [.026, .024, .016, .005],
+        sp = [(sx*.095, -.220 + cy*.08, .512), (sx*.175*len_f, -.235 + cy*.170*len_f, .455),
+              (sx*.240*len_f, -.250 + cy*.230*len_f, drop_z + .028), (sx*.268*len_f, -.258 + cy*.248*len_f, drop_z)]
+        collar_objs.append(make_loft_petal(f'Col_{ang_deg}', sp, [.062, .076, .052, .009], [.028, .026, .018, .006],
                                            M['NyaohaGreen'], segs_u=12, ref_vec=(0, -1, 0), subsurf=1))
-    for ang_deg, drop_z in [(-24, 0.425), (0, 0.395), (24, 0.425)]:
+    for ang_deg, drop_z in [(-24, 0.438), (0, 0.410), (24, 0.438)]:
         rad = math.radians(ang_deg); sx, cy = math.sin(rad), -math.cos(rad)
-        sp = [(sx*.04, -.225, .515), (sx*.08, -.265 + cy*.04, .468),
-              (sx*.11, -.285 + cy*.06, drop_z + .015), (sx*.125, -.292 + cy*.065, drop_z)]
-        collar_objs.append(make_loft_petal(f'CTuft_{ang_deg}', sp, [.044, .048, .028, .006], [.024, .022, .014, .005],
+        sp = [(sx*.045, -.270, .528), (sx*.085, -.315 + cy*.04, .482),
+              (sx*.115, -.335 + cy*.06, drop_z + .015), (sx*.130, -.342 + cy*.065, drop_z)]
+        collar_objs.append(make_loft_petal(f'CTuft_{ang_deg}', sp, [.046, .050, .030, .007], [.026, .024, .016, .006],
                                            M['NyaohaMint'], segs_u=10, ref_vec=(0, -1, 0), subsurf=1))
     for co in collar_objs:
-        vg_c = co.vertex_groups.new(name='chest'); vg_n = co.vertex_groups.new(name='neck')
-        for v in co.data.vertices:
-            wn = float(np.clip((v.co.z - 0.36) / 0.16, 0.15, 0.85))
-            vg_n.add([v.index], wn, 'REPLACE'); vg_c.add([v.index], 1.0 - wn, 'REPLACE')
-        co.modifiers.new('Rig', 'ARMATURE').object = rig
-        all_objs.append(co)
+        bind_single(co, 'head')
 
     # ------------------------------------------------------------------ 5. Plump Fluffy Leaf Tail (smoothly weighted to tail1..tail6!)
     tail_obj = make_loft_petal('NyaohaTail', TAIL, TAIL_W, TAIL_T, M['NyaohaMint'], segs_u=14, ref_vec=(1, 0, 0), subsurf=1)

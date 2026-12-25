@@ -16,11 +16,57 @@ namespace MeowCursor
             if (a[0] == "toys") { ToySheet(a[1]); return 0; }
             if (a[0] == "cast") { CastSheet(a[1]); return 0; }
             if (a[0] == "pokemon") { PokemonSheet(a[1]); return 0; }
+            if (a[0] == "fix_check") { FixCheckSheet(a[1]); return 0; }
             if (a[0] == "ditto_ui") { DittoUiShot(a[1]); return 0; }
             if (a[0] == "dance") { DanceSheet(a[1]); return 0; }
             var body = Body.FromResource(); var sp = new Studio(body);
             if (a[0] == "icon") Icon(body, sp, a[1]); else if (a[0] == "frames") Frames(body, sp, a[1]); else if (a[0] == "window") Window(a[1]); else Coats(body, sp, a[1]);
             return 0;
+        }
+        /// <summary>Close-up live OpenGL check of Nyaoha sitting collar + Rowlet beak, smooth wing unfold, sleep, stretch, glare, and 180-deg stare.</summary>
+        static void FixCheckSheet(string path)
+        {
+            var cast = Body.LoadCast();
+            using (var sp = new Studio(cast["cat"]))
+            using (var b = new Bitmap(1680, 1260))
+            using (var g = Graphics.FromImage(b))
+            {
+                g.Clear(Color.FromArgb(217, 226, 220));
+                Action<string, int, int, Motion, double> putM = delegate(string id, int cx, int cy, Motion mo, double ang)
+                {
+                    mo.Angle = ang;
+                    var pic = sp.Draw(mo, CharacterInfo.Find(id).FixedCoat, 195, 0, 0, false);
+                    g.DrawImageUnscaled(pic, cx - sp.AX, cy - sp.AY);
+                };
+                Func<Body, float, Motion> blendWalkRun = delegate(Body cb, float k)
+                {
+                    var mo = new Motion(cb); var tmp = new float[cb.PoseSize];
+                    cb.Sample("walk", 0.25, mo.Pose); cb.Sample("run", 0.25, tmp); cb.Mix(mo.Pose, tmp, 0, k);
+                    return mo;
+                };
+
+                // Row 1: Nyaoha sitting collar check (3/4 left, front, 3/4 right, idle)
+                var ny = cast["nyaoha"];
+                putM("nyaoha", 220,  310, Still(ny, "sit_loop", 0.0, -0.55), -0.55);
+                putM("nyaoha", 640,  310, Still(ny, "sit_loop", 0.0,  0.00),  0.00);
+                putM("nyaoha", 1060, 310, Still(ny, "sit_loop", 0.0,  0.55),  0.55);
+                putM("nyaoha", 1460, 310, Still(ny, "idle",     0.0, -0.35), -0.35);
+
+                // Row 2: Rowlet beak + smooth wing unfold sequence (0% folded -> 33% -> 66% -> 100% flying!)
+                var rw = cast["rowlet"];
+                putM("rowlet", 220,  720, Still(rw, "idle", 0.0, -0.55), -0.55);
+                putM("rowlet", 640,  720, blendWalkRun(rw, 0.33f), -0.30);
+                putM("rowlet", 1060, 720, blendWalkRun(rw, 0.66f), -0.25);
+                putM("rowlet", 1460, 720, Still(rw, "run", 0.25, -0.20), -0.20);
+
+                // Row 3: Rowlet every previously-buggy pose (sleep, stretch, stalk/glare, 180-deg stare)
+                putM("rowlet", 220,  1130, Still(rw, "sleep",   0.25, -0.55), -0.55);
+                putM("rowlet", 640,  1130, Still(rw, "stretch", 0.50, -0.50), -0.50);
+                putM("rowlet", 1060, 1130, Still(rw, "stalk",   0.25, -0.45), -0.45);
+                putM("rowlet", 1460, 1130, Still(rw, "stare",   0.45,  3.05),  3.05);
+
+                b.Save(path, ImageFormat.Png);
+            }
         }
         /// <summary>Live OpenGL proof sheet for Nyaoha, Rowlet, Ditto, and ALL 6 Ditto Transform disguises!</summary>
         static void PokemonSheet(string path)
