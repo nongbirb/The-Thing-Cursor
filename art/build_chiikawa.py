@@ -561,19 +561,20 @@ def build_and_export(char):
     patchB = zero.copy()
     if char == 'hachiware':
         x, y, z = V.T
-        # Front: parted M-bangs; Back: smooth rounded blue cap (no awkward notch on back!)
-        front_z = 0.775 + 0.125 * np.exp(-((np.abs(x) / 0.115) ** 1.4))
-        back_z = 0.725 - 0.045 * np.clip(x / 0.35, -1.0, 1.0) ** 2
-        t_back = np.clip((y + 0.02) / 0.16, 0.0, 1.0)
+        # Exact 360-degree continuous curved hairline matching official 3D figure (front M-part, gentle side wave, curved back center dip!):
+        front_peak = 0.115 * np.exp(-((np.abs(x) / 0.115) ** 1.4))
+        back_peak  = 0.088 * np.exp(-((np.abs(x) / 0.135) ** 1.5))
+        t_back = np.clip((y + 0.06) / 0.12, 0.0, 1.0)
         t_back = t_back * t_back * (3.0 - 2.0 * t_back)
-        bang_z = front_z * (1.0 - t_back) + back_z * t_back
+        side_wave = 0.022 * np.exp(-((y / 0.16) ** 2))
+        bang_z = 0.768 + front_peak * (1.0 - t_back) + back_peak * t_back + side_wave
         diff = z - bang_z
         # Tail blue strictly restricted to actual tail geometry (ZERO blue patch on white lower back above tail!)
         tl_d = np.minimum(np.minimum(P['tail1'], P['tail2']), P['tail3'])
         tr_d = smin(P['hips'], P['spine'], 0.13)
         tail_blue = np.where((z < 0.48) & (y > 0.22), tr_d - tl_d - 0.008, -1.0)
         patchA = np.maximum(diff, tail_blue)
-        # Thin, crisp, unbroken warm-brown hairline wrapping ALL the way around BOTH front bangs AND back of head!
+        # Thin, crisp, unbroken warm-brown hairline wrapping ALL 360 degrees around front, sides, and curved back!
         patchB = np.where(z > 0.56, 0.0090 - np.abs(diff), -0.05)
     elif char == 'usagi':
         x, y, z = V.T
