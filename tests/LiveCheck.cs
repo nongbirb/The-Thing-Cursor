@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using Forms = System.Windows.Forms;
+
+namespace MeowCursor
+{
+    /// <summary>LiveCheck.exe OUTDIR [short] - runs the real app over a blank window of its own and drives the real mouse for about 25 seconds (short: only shaking and chasing, 12 seconds).</summary>
+    static class LiveCheck
+    {
+        [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+        [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
+        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+        [DllImport("user32.dll")] static extern bool DrawIconEx(IntPtr dc, int x, int y, IntPtr icon, int w, int h, int s, IntPtr b, int f);
+
+        [StructLayout(LayoutKind.Sequential)] struct LASTINPUT { public int Size; public uint Tick; }
+        [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUT i);
+        /// <summary>Time of the last real input. Moving the pointer from code does not count, so this shows whether a person touched anything.</summary>
+        static uint Touched() { var i = new LASTINPUT { Size = 8 }; GetLastInputInfo(ref i); return i.Tick; }
+        static void Quiet()
+        {
+            var w = Stopwatch.StartNew(); while ((uint)Environment.TickCount - Touched() < 2500 && w.ElapsedMilliseconds < 30000) Pump(50);
+            if ((uint)Environment.TickCount - Touched() < 2500) throw new InvalidOperationException("Somebody is using the mouse or keyboard; try again when the computer is free.");
+        }
+
+        static Forms.Form pad; static int clicks, wheels; static string dir; static int bad; static Rectangle area;
+        static void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
+        static void Pump(int ms) { var w = Stopwatch.StartNew(); while (w.ElapsedMilliseconds < ms) { Forms.Application.DoEvents(); Thread.Sleep(3); } }
+        static void Glide(int x, int y, int ms) { var a = Forms.Cursor.Position; var w = Stopwatch.StartNew(); while (w.ElapsedMilliseconds < ms) { double t = w.ElapsedMilliseconds / (double)ms; SetCursorPos((int)(a.X + (x - a.X) * t), (int)(a.Y + (y - a.Y) * t)); Pump(4); } SetCursorPos(x, y); }
+        /// <summary>Only ever photographs the blank test window; if anything else covers it, no picture is taken.</summary>
+        static void Shot(string n)
+        {
+            for (int y = 5; y < area.Height; y += 30) for (int x = 5; x < area.Width; x += 30) if (!Over(new Point(area.X + x, area.Y + y))) { Console.WriteLine("      no picture " + n + ": another window is in front"); return; }
+            using (var b = new Bitmap(area.Width, area.Height)) using (var g = Graphics.FromImage(b)) { g.CopyFromScreen(area.Location, Point.Empty, area.Size); b.Save(Path.Combine(dir, n + ".png"), ImageFormat.Png); }
+        }
+        static int Red()
+        {
+            var ci = new CURSORINFO { cbSize = Marshal.SizeOf(typeof(CURSORINFO)) }; Native.GetCursorInfo(ref ci); int n = 0;
+            using (var b = new Bitmap(64, 64)) { using (var g = Graphics.FromImage(b)) { g.Clear(Color.White); var dc = g.GetHdc(); DrawIconEx(dc, 0, 0, ci.hCursor, 0, 0, 0, IntPtr.Zero, 3); g.ReleaseHdc(dc); } for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) { var c = b.GetPixel(x, y); if (c.R > 200 && c.G < 80 && c.B < 90) n++; } }
+            return n;
+        }
+        static bool Over(Point p) { return GetAncestor(WindowFromPoint(new POINT(p.X, p.Y)), 2) == pad.Handle; }
+        static Process Launch(bool follow, bool laser) { var s = new Settings { Follow = follow, Laser = laser, HideFullscreen = false }; s.Save(Settings.DefaultPath); return Process.Start(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MeowCursor.exe"), "--tray"); }
+        static RECT Cat() { RECT r; Native.GetWindowRect(FindWindow("MeowCursorCat", null), out r); return r; }
+
+        [STAThread]
+        static int Main(string[] a)
+        {
+            dir = a[0]; Directory.CreateDirectory(dir); string keep = File.Exists(Settings.DefaultPath) ? File.ReadAllText(Settings.DefaultPath) : null; var home = Forms.Cursor.Position; Process app = null;
+            if (Process.GetProcessesByName("MeowCursor").Length > 0) { Console.WriteLine("Close Meow Cursor first."); return 2; }
+            var scr = Forms.Screen.PrimaryScreen.WorkingArea; area = new Rectangle(scr.X + scr.Width / 2 - 450, scr.Y + scr.Height / 2 - 260, 900, 520);
+            pad = new Forms.Form { Text = "Meow Cursor test pad", FormBorderStyle = Forms.FormBorderStyle.None, StartPosition = Forms.FormStartPosition.Manual, Bounds = area, TopMost = true, BackColor = Color.FromArgb(217, 226, 220), ShowInTaskbar = false };
+            pad.MouseDown += delegate { clicks++; }; pad.MouseWheel += delegate { wheels++; };
+            try
+            {
+                Quiet(); bool full = a.Length < 2; pad.Show(); pad.Activate(); int cx = area.X + 250, cy = area.Y + 200; SetCursorPos(cx, cy); Pump(300); Check(Red() == 0, "normal pointer before start");
+                app = Launch(false, true); Pump(2200); var r = Cat();
+                Check(r.R > r.L, "the cat window exists"); Check(Red() > 20, "laser dot is on (" + Red() + " red px)"); Shot("1-idle");
+                if (full) {
+                Glide(cx + 330, cy + 10, 1500); Shot("2-walk"); Glide(cx, cy, 260); Shot("3-run"); Pump(500);
+                var body = new Point((Cat().L + Cat().R) / 2, Cat().T + (int)((Cat().B - Cat().T) * .60)); Check(Over(body), "the window under the cat's body gets the mouse");
+                SetCursorPos(body.X, body.Y); Pump(120); int c0 = clicks; mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); Pump(230); Shot("4-click"); Check(clicks == c0 + 1, "a click goes through"); Pump(500);
+                mouse_event(8, 0, 0, 0, IntPtr.Zero); mouse_event(16, 0, 0, 0, IntPtr.Zero); Pump(200); Shot("5-right-click"); Pump(500);
+                for (int i = 0; i < 8; i++) { mouse_event(0x800, 0, 0, -120, IntPtr.Zero); Pump(50); } Shot("6-scroll"); Check(wheels > 0, "scrolling goes through"); Pump(600);
+                }
+                Pump(400); uint seen = Touched(); var h = Forms.Cursor.Position; var sw = Stopwatch.StartNew(); while (sw.ElapsedMilliseconds < 1300) { SetCursorPos(h.X + (int)(35 * Math.Sin(sw.ElapsedMilliseconds / 1000.0 * 3.5 * 2 * Math.PI)), h.Y); Pump(8); } Pump(150); Shot("7-purr");
+                Console.WriteLine("      hands off while shaking: " + (seen == Touched())); Pump(2300);
+                if (full) {
+                double lag = 0; for (int i = 0; i < 40; i++) { SetCursorPos(cx + i * 8, cy); Pump(16); } Pump(50); lag = Math.Abs((Cat().L + Cat().R) / 2 - Forms.Cursor.Position.X - .45 * Math.Round(88 * Dpi())); Check(lag < 3, "the cat sits where it should beside the pointer (off by " + lag.ToString("0.0") + " px)");
+                app.Refresh(); var t0 = app.TotalProcessorTime; var w = Stopwatch.StartNew(); Glide(cx, cy, 1200); Glide(cx + 300, cy + 40, 1200); app.Refresh(); double busy = (app.TotalProcessorTime - t0).TotalMilliseconds / w.ElapsedMilliseconds * 100;
+                app.Refresh(); t0 = app.TotalProcessorTime; w.Restart(); Pump(2500); app.Refresh(); double rest = (app.TotalProcessorTime - t0).TotalMilliseconds / w.ElapsedMilliseconds * 100;
+                Check(busy < 60, "one-core load: moving " + busy.ToString("0") + "%, resting " + rest.ToString("0") + "%, memory " + app.WorkingSet64 / (1 << 20) + " MB");
+                }
+                app.Kill(); app.WaitForExit(); Pump(900); SetCursorPos(cx + 1, cy); Pump(100); Check(Red() == 0, "pointer comes back even when the app is killed");
+
+                SetCursorPos(cx - 100, cy); app = Launch(true, false); Pump(2000); Check(Red() == 0, "normal pointer mode keeps the arrow"); Quiet(); seen = Touched(); double x0 = Cat().L; SetCursorPos(cx + 420, cy + 90); Pump(240); Shot("8-chase"); double x1 = Cat().L; Pump(1800); Shot("9-arrived"); double x2 = Cat().L;
+                bool alone = seen == Touched() && Forms.Cursor.Position.X == cx + 420; Console.WriteLine("      hands off while chasing: " + alone);
+                Check(x1 > x0 + 10 && x1 < x2 - 10, "chasing: starts, travels, arrives (" + x0 + ", " + x1 + ", " + x2 + ")");
+            }
+            catch (InvalidOperationException e) { Console.WriteLine(e.Message); bad++; }
+            finally
+            {
+                if (app != null && !app.HasExited) { app.Kill(); app.WaitForExit(); }
+                Thread.Sleep(500); Pointer.Restore(); SetCursorPos(home.X, home.Y); pad.Close();
+                if (keep != null) File.WriteAllText(Settings.DefaultPath, keep); else File.Delete(Settings.DefaultPath);
+            }
+            Console.WriteLine(bad == 0 ? "ALL GOOD" : bad + " PROBLEMS"); return bad;
+        }
+        static double Dpi() { uint x, y; Native.GetDpiForMonitor(Native.MonitorFromPoint(new POINT(area.X + 9, area.Y + 9), 2), 0, out x, out y); return x / 96.0; }
+    }
+}

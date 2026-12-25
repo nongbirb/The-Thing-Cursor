@@ -1,0 +1,270 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Gdi = System.Drawing;
+
+namespace MeowCursor
+{
+    /// <summary>The settings window. Every change applies at once; there is no OK button.</summary>
+    sealed class MainWindow
+    {
+        // name, Thai, English, what triggers it (Thai, English)
+        static readonly string[][] PoseList =
+        {
+            new[] { "idle", "ยืนเล่น", "Idle", "เมื่อหยุดเมาส์", "When the mouse stops" },
+            new[] { "walk", "เดิน", "Walk", "เมื่อเลื่อนเมาส์ช้าๆ", "Moving the mouse slowly" },
+            new[] { "run", "วิ่ง", "Run", "เมื่อเลื่อนเมาส์เร็ว", "Moving the mouse fast" },
+            new[] { "tap_l", "แตะซ้าย", "Left paw", "คลิกซ้าย", "Left click" },
+            new[] { "tap_r", "แตะขวา", "Right paw", "คลิกขวา", "Right click" },
+            new[] { "both", "ตบสองมือ", "Both paws", "คลิกปุ่มกลาง", "Middle click" },
+            new[] { "grab", "ตะครุบ", "Grab", "กดค้างแล้วลาก", "Click and drag" },
+            new[] { "roll", "กลิ้ง", "Roll", "หมุนล้อเมาส์", "Scroll wheel" },
+            new[] { "meow", "ร้องเหมียว", "Meow", "ปรับเสียงเครื่อง", "Changing the volume" },
+            new[] { "purr", "คราง", "Purr", "ส่ายเมาส์เบาๆ ซ้ายขวา", "Shaking the mouse gently" },
+            new[] { "dizzy", "หมุนจนล้ม", "Spin and fall", "เขย่าเมาส์แรงๆ", "Shaking the mouse hard" },
+            new[] { "load", "รอโหลด", "Loading", "เมื่อ Windows กำลังโหลด", "While Windows is busy" },
+            new[] { "sit_loop", "นั่ง", "Sit", "ไม่ขยับเมาส์ 3 วินาที", "3 seconds without moving" },
+            new[] { "lie_loop", "หมอบ", "Lie down", "ไม่ขยับเมาส์ 14 วินาที", "14 seconds without moving" },
+            new[] { "sleep", "หลับ", "Sleep", "ไม่ขยับเมาส์ 26 วินาที", "26 seconds without moving" },
+            new[] { "wake", "ตื่น", "Wake up", "ขยับเมาส์ตอนแมวหลับ", "Moving the mouse while it sleeps" },
+            new[] { "stretch", "บิดขี้เกียจ", "Stretch", "บางครั้งหลังลุกจากหมอบ", "Sometimes after lying down" },
+        };
+
+        public readonly Window Window;
+        readonly Settings s; readonly Sprites sprites; readonly Painter painter; readonly Action changed;
+        readonly Dictionary<string, RadioButton> poseButtons = new Dictionary<string, RadioButton>(); readonly List<RadioButton> compass = new List<RadioButton>(), coats = new List<RadioButton>();
+        readonly Image cat; WriteableBitmap surface; Gdi.Bitmap canvas; Gdi.Graphics gfx;
+        string anim = "sit_loop"; double t, clock, speed = 1, petting; int dir = 7; bool playing = true, loading = true, scrubbing; TimeSpan last; Point dragFrom; int dragDir; bool dragging, moved;
+
+        T F<T>(string n) where T : class { return (T)Window.FindName(n); }
+
+        public MainWindow(Settings settings, Sprites sp, Action onChange)
+        {
+            s = settings; sprites = sp; changed = onChange; painter = new Painter(sp);
+            using (var x = typeof(MainWindow).Assembly.GetManifestResourceStream("MainWindow.xaml")) Window = (Window)XamlReader.Load(x);
+            cat = F<Image>("Cat");
+            using (var ico = typeof(MainWindow).Assembly.GetManifestResourceStream("app.ico")) Window.Icon = BitmapFrame.Create(ico, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+
+            BuildCoats(); BuildPoses(); BuildCompass();
+            using (var dot = Pointer.Draw(64, false)) F<Image>("LaserPic").Source = ToSource(dot);
+
+            foreach (var n in new[] { "TabCat", "TabHow", "TabPose" }) F<RadioButton>(n).Checked += delegate { ShowTab(); };
+            for (int i = 0; i < 4; i++) { var p = (Pattern)i; F<RadioButton>("Pat" + i).Checked += delegate { if (!loading) { s.Coat.Pattern = p; Custom(); } }; }
+            Swatch("ColBase", delegate { return s.Coat.Base; }, delegate(int c) { s.Coat.Base = c; });
+            Swatch("ColMark", delegate { return s.Coat.Mark; }, delegate(int c) { s.Coat.Mark = c; });
+            Swatch("ColMark2", delegate { return s.Coat.Mark2; }, delegate(int c) { s.Coat.Mark2 = c; });
+            Swatch("ColEye", delegate { return s.Coat.Eye; }, delegate(int c) { s.Coat.Eye = c; });
+            Bind("White", delegate(bool v) { s.Coat.White = v; s.Coat.Id = "custom"; });
+            Bind("Enabled", delegate(bool v) { s.Enabled = v; }); Bind("HideFull", delegate(bool v) { s.HideFullscreen = v; }); Bind("AutoStart", Program.SetAutoStart);
+            Bind("ModeFollow", delegate(bool v) { s.Follow = v; }); Bind("PtrLaser", delegate(bool v) { s.Laser = v; });
+            F<Slider>("Size").ValueChanged += delegate(object o, RoutedPropertyChangedEventArgs<double> e) { if (loading) return; s.Size = (int)e.NewValue; Changed(); };
+            F<Button>("Lang").Click += delegate { s.Thai = !s.Thai; Changed(); };
+
+            F<Button>("Play").Click += delegate { playing = !playing; Texts(); };
+            F<Button>("Prev").Click += delegate { StepFrame(-1); }; F<Button>("Next").Click += delegate { StepFrame(1); };
+            F<Slider>("Scrub").ValueChanged += delegate(object o, RoutedPropertyChangedEventArgs<double> e) { if (!scrubbing) { playing = false; t = e.NewValue; Texts(); } };
+            for (int i = 0; i < 3; i++) { double v = new[] { .25, .5, 1 }[i]; F<RadioButton>("Sp" + i).Checked += delegate { speed = v; }; }
+
+            var stage = F<Grid>("Stage");
+            stage.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { dragging = true; moved = false; dragFrom = e.GetPosition(stage); dragDir = dir; stage.CaptureMouse(); };
+            stage.MouseMove += delegate(object o, MouseEventArgs e)
+            {
+                if (!dragging) return; double dx = e.GetPosition(stage).X - dragFrom.X; if (Math.Abs(dx) > 6) moved = true;
+                if (moved) SetDir(((dragDir + (int)Math.Round(dx / 45)) % 8 + 8) % 8);
+            };
+            stage.MouseLeftButtonUp += delegate { if (dragging && !moved && !On("TabPose")) { petting = 3; t = 0; } dragging = false; stage.ReleaseMouseCapture(); };
+
+            CompositionTarget.Rendering += delegate(object o, EventArgs e) { Tick(((RenderingEventArgs)e).RenderingTime); };
+            Sync();
+        }
+
+        bool On(string n) { return ((ToggleButton)Window.FindName(n)).IsChecked == true; }
+        void Bind(string name, Action<bool> set)
+        {
+            var b = F<ToggleButton>(name); RoutedEventHandler h = delegate { if (loading) return; set(b.IsChecked == true); Changed(); };
+            b.Checked += h; b.Unchecked += h;
+        }
+        void Custom() { s.Coat.Id = "custom"; Changed(); }
+        void Changed() { Sync(); changed(); }
+
+        /// <summary>Settings -> controls. Also called when the tray menu or the hotkey changed something.</summary>
+        public void Sync()
+        {
+            loading = true;
+            F<RadioButton>("Pat" + (int)s.Coat.Pattern).IsChecked = true;
+            F<CheckBox>("White").IsChecked = s.Coat.White; F<CheckBox>("Enabled").IsChecked = s.Enabled; F<CheckBox>("HideFull").IsChecked = s.HideFullscreen; F<CheckBox>("AutoStart").IsChecked = Program.GetAutoStart();
+            F<RadioButton>(s.Follow ? "ModeFollow" : "ModeCursor").IsChecked = true; F<RadioButton>(s.Laser ? "PtrLaser" : "PtrNormal").IsChecked = true;
+            F<Slider>("Size").Value = s.Size; F<TextBlock>("SizeText").Text = s.Size + " px";
+            Paint("ColBase", s.Coat.Base); Paint("ColMark", s.Coat.Mark); Paint("ColMark2", s.Coat.Mark2); Paint("ColEye", s.Coat.Eye);
+            F<Button>("ColMark").Visibility = s.Coat.Pattern == Pattern.Solid ? Visibility.Collapsed : Visibility.Visible;
+            F<Button>("ColMark2").Visibility = s.Coat.Pattern == Pattern.Calico ? Visibility.Visible : Visibility.Collapsed;
+            for (int i = 0; i < coats.Count; i++) coats[i].IsChecked = Coat.Presets[i].Id == s.Coat.Id;
+            Texts(); loading = false;
+        }
+        void Paint(string n, int rgb) { F<Button>(n).Background = new SolidColorBrush(Rgb(rgb)); }
+        static Color Rgb(int c) { return Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c); }
+
+        void Texts()
+        {
+            Translate(Window);
+            F<Button>("Lang").Content = s.Thai ? "English" : "ไทย"; F<Button>("Play").Content = playing ? s.L("หยุด", "Pause") : s.L("เล่น", "Play");
+            F<TextBlock>("Status").Text = !s.Enabled ? s.L("ตอนนี้แมวพักอยู่", "The cat is taking a break") : s.Follow ? s.L("กำลังไล่ตามเมาส์ของคุณ", "Chasing your pointer") : s.L("กำลังเป็นเคอร์เซอร์ของคุณ", "Being your pointer");
+            foreach (var p in PoseList) { poseButtons[p[0]].Content = s.L(p[1], p[2]); if (p[0] == anim) F<TextBlock>("PoseHint").Text = s.L(p[3], p[4]); }
+            for (int i = 0; i < coats.Count; i++) { string n = s.L(Coat.Presets[i].Th, Coat.Presets[i].En); ((TextBlock)((StackPanel)coats[i].Content).Children[1]).Text = n; System.Windows.Automation.AutomationProperties.SetName(coats[i], n); }
+        }
+        /// <summary>Tag="ไทย|English" on any text or button supplies both languages.</summary>
+        void Translate(DependencyObject o)
+        {
+            var e = o as FrameworkElement; var tag = e == null ? null : e.Tag as string;
+            if (tag != null && tag.IndexOf('|') > 0)
+            {
+                var w = tag.Split('|'); string v = s.L(w[0], w[1]);
+                if (e is TextBlock) ((TextBlock)e).Text = v; else if (e is ContentControl) ((ContentControl)e).Content = v;
+            }
+            foreach (var c in LogicalTreeHelper.GetChildren(o)) if (c is DependencyObject) Translate((DependencyObject)c);
+        }
+
+        void ShowTab()
+        {
+            F<StackPanel>("PageCat").Visibility = On("TabCat") ? Visibility.Visible : Visibility.Collapsed; F<StackPanel>("PageHow").Visibility = On("TabHow") ? Visibility.Visible : Visibility.Collapsed;
+            F<StackPanel>("PagePose").Visibility = On("TabPose") ? Visibility.Visible : Visibility.Collapsed;
+            petting = 0; playing = true; SetAnim(On("TabPose") ? "idle" : "sit_loop"); Texts();
+        }
+
+        void BuildCoats()
+        {
+            foreach (var c in Coat.Presets)
+            {
+                var coat = c; Gdi.Rectangle r; var px = sprites.Paint(sprites.Anims["sit_loop"], 7, 0, coat, out r);
+                var img = new Image { Source = BitmapSource.Create(r.Width, r.Height, 96, 96, PixelFormats.Pbgra32, null, px, r.Width * 4), Height = 74, HorizontalAlignment = HorizontalAlignment.Center };
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                var sp = new StackPanel(); sp.Children.Add(img); sp.Children.Add(new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, FontSize = 12.5, Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+                var b = new RadioButton { Style = (Style)Window.FindResource("Card"), GroupName = "coat", Content = sp, Padding = new Thickness(2, 8, 2, 7), Margin = new Thickness(0, 0, 8, 8), HorizontalContentAlignment = HorizontalAlignment.Center };
+                b.Click += delegate { s.Coat = coat.Clone(); Changed(); };
+                F<UniformGrid>("Coats").Children.Add(b); coats.Add(b);
+            }
+        }
+        void BuildPoses()
+        {
+            foreach (var p in PoseList)
+            {
+                var n = p[0]; var b = new RadioButton { Style = (Style)Window.FindResource("Chip"), GroupName = "pose" };
+                b.Click += delegate { playing = true; SetAnim(n); Texts(); }; poseButtons[n] = b; F<WrapPanel>("Poses").Children.Add(b);
+            }
+        }
+        void BuildCompass()
+        {
+            int[] order = { 5, 4, 3, 6, -1, 2, 7, 0, 1 }; string arrows = "↓↘→↗↑↖←↙"; var byDir = new RadioButton[8];
+            foreach (int d in order)
+            {
+                if (d < 0) { F<UniformGrid>("Compass").Children.Add(new Border()); continue; }
+                int dd = d; var b = new RadioButton { Style = (Style)Window.FindResource("Chip"), GroupName = "dir", Content = arrows[d].ToString(), Padding = new Thickness(0, 8, 0, 8), Margin = new Thickness(2), HorizontalContentAlignment = HorizontalAlignment.Center };
+                b.Click += delegate { SetDir(dd); }; byDir[d] = b; F<UniformGrid>("Compass").Children.Add(b);
+            }
+            compass.AddRange(byDir); SetDir(dir);
+        }
+        void SetDir(int d) { dir = d; compass[d].IsChecked = true; }
+        void SetAnim(string n)
+        {
+            anim = n; t = 0; poseButtons[n].IsChecked = true; scrubbing = true; F<Slider>("Scrub").Maximum = sprites.Anims[n].Frames - 1; F<Slider>("Scrub").Value = 0; scrubbing = false;
+        }
+        void StepFrame(int d) { playing = false; int n = sprites.Anims[anim].Frames; t = ((Math.Floor(t) + d) % n + n) % n; Texts(); }
+
+        // ---------------------------------------------------------------- live preview
+        void Tick(TimeSpan now)
+        {
+            if (now == last) return; double dt = Math.Min(.1, (now - last).TotalSeconds); last = now;
+            if (!Window.IsVisible || Window.WindowState == WindowState.Minimized) return;
+            clock += dt; bool poses = On("TabPose"); if (petting > 0) petting -= dt;
+            var a = sprites.Anims[petting > 0 && !poses ? "purr" : anim];
+            if (playing || !poses) t += dt * a.Fps * (poses ? speed : 1);
+            if (t >= a.Frames + (a.Loop ? 0 : a.Fps * .6)) t = a.Loop ? t % a.Frames : 0;         // one-shots pause briefly, then replay
+            int f = Math.Min((int)t, a.Frames - 1);
+            if (poses) { scrubbing = true; F<Slider>("Scrub").Value = f; scrubbing = false; F<TextBlock>("FrameText").Text = s.L("เฟรม ", "Frame ") + (f + 1) + " / " + a.Frames; }
+
+            var src = PresentationSource.FromVisual(Window); double k = src == null ? 1 : src.CompositionTarget.TransformToDevice.M11;
+            int w = (int)(500 * k), h = (int)(440 * k);
+            if (canvas == null || canvas.Width != w)
+            {
+                if (canvas != null) { gfx.Dispose(); canvas.Dispose(); }
+                canvas = new Gdi.Bitmap(w, h, Gdi.Imaging.PixelFormat.Format32bppPArgb); gfx = Gdi.Graphics.FromImage(canvas);
+                surface = new WriteableBitmap(w, h, 96 * k, 96 * k, PixelFormats.Pbgra32, null); cat.Source = surface;
+            }
+            painter.Use(s.Coat, 1.5 * k); gfx.Clear(Gdi.Color.Transparent);
+            painter.Draw(gfx, a, dir, f, w / 2, (int)(h * .74));
+            Fx.Draw(gfx, a.Name, Math.Min(t, a.Frames - .01), a.Frames, dir, clock, w / 2, (int)(h * .74), (float)(192 * k), s.Thai);
+            gfx.Flush(Gdi.Drawing2D.FlushIntention.Sync);
+            var d = canvas.LockBits(new Gdi.Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, Gdi.Imaging.PixelFormat.Format32bppPArgb);
+            surface.WritePixels(new Int32Rect(0, 0, w, h), d.Scan0, d.Stride * h, d.Stride); canvas.UnlockBits(d);
+            F<System.Windows.Shapes.Ellipse>("Floor").RenderTransform = new TranslateTransform(0, 440 * .24 - 14);
+        }
+        static BitmapSource ToSource(Gdi.Bitmap b)
+        {
+            using (var m = new MemoryStream()) { b.Save(m, ImageFormat.Png); m.Position = 0; return BitmapFrame.Create(m, BitmapCreateOptions.None, BitmapCacheOption.OnLoad); }
+        }
+
+        // ---------------------------------------------------------------- colour picker
+        void Swatch(string name, Func<int> get, Action<int> set)
+        {
+            var b = F<Button>(name);
+            b.Click += delegate { Pick(b, get(), delegate(int c) { set(c); Custom(); }); };
+        }
+        static Color Hsv(double h, double sat, double v)
+        {
+            Func<double, byte> f = delegate(double n) { double k = (n + h * 6) % 6; return (byte)Math.Round(255 * (v - v * sat * Math.Max(0, Math.Min(1, Math.Min(k, 4 - k))))); };
+            return Color.FromRgb(f(5), f(3), f(1));
+        }
+        public static void ToHsv(int c, out double h, out double sat, out double v)
+        {
+            double r = (c >> 16 & 255) / 255.0, g = (c >> 8 & 255) / 255.0, b = (c & 255) / 255.0, mx = Math.Max(r, Math.Max(g, b)), d = mx - Math.Min(r, Math.Min(g, b));
+            h = d == 0 ? 0 : mx == r ? ((g - b) / d + 6) % 6 / 6 : mx == g ? ((b - r) / d + 2) / 6 : ((r - g) / d + 4) / 6; sat = mx == 0 ? 0 : d / mx; v = mx;
+        }
+        void Pick(UIElement at, int start, Action<int> set)
+        {
+            const double W = 224, H = 150; double h, sv, v; ToHsv(start, out h, out sv, out v);
+            var hue = new Border { CornerRadius = new CornerRadius(8) }; var field = new Grid { Width = W, Height = H, ClipToBounds = true, Cursor = Cursors.Cross, Background = Brushes.Transparent };
+            var knob = new System.Windows.Shapes.Ellipse { Width = 16, Height = 16, Stroke = Brushes.White, StrokeThickness = 3, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            field.Children.Add(hue);
+            field.Children.Add(new Border { CornerRadius = new CornerRadius(8), Background = new LinearGradientBrush(Colors.White, Color.FromArgb(0, 255, 255, 255), 0) });
+            field.Children.Add(new Border { CornerRadius = new CornerRadius(8), Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Colors.Black, 90) }); field.Children.Add(knob);
+            var rainbow = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) }; for (int i = 0; i <= 6; i++) rainbow.GradientStops.Add(new GradientStop(Hsv(i % 6 / 6.0, 1, 1), i / 6.0));
+            var bar = new Slider { Minimum = 0, Maximum = .9999, Value = h, Margin = new Thickness(-9, 10, -9, 6) }; var barBox = new Grid { Width = W }; barBox.Children.Add(new Border { Height = 12, CornerRadius = new CornerRadius(6), Background = rainbow, Margin = new Thickness(0, 4, 0, 0) }); barBox.Children.Add(bar);
+            var hex = new TextBox { Width = 92, Padding = new Thickness(8, 5, 8, 5), BorderBrush = (Brush)Window.FindResource("Hair"), HorizontalAlignment = HorizontalAlignment.Left };
+            bool busy = false;
+            Action<bool> show = delegate(bool push)
+            {
+                busy = true; hue.Background = new SolidColorBrush(Hsv(h, 1, 1)); var c = Hsv(h, sv, v); knob.Fill = new SolidColorBrush(c); knob.Margin = new Thickness(sv * W - 8, (1 - v) * H - 8, -20, -20);
+                int rgb = c.R << 16 | c.G << 8 | c.B; if (!hex.IsKeyboardFocused) hex.Text = "#" + rgb.ToString("X6"); busy = false; if (push) set(rgb);
+            };
+            Action<MouseEventArgs> move = delegate(MouseEventArgs e) { var p = e.GetPosition(field); sv = Math.Max(0, Math.Min(1, p.X / W)); v = 1 - Math.Max(0, Math.Min(1, p.Y / H)); show(true); };
+            field.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e) { field.CaptureMouse(); move(e); }; field.MouseMove += delegate(object o, MouseEventArgs e) { if (field.IsMouseCaptured) move(e); };
+            field.MouseLeftButtonUp += delegate { field.ReleaseMouseCapture(); };
+            bar.ValueChanged += delegate { if (!busy) { h = bar.Value; show(true); } };
+            hex.TextChanged += delegate { int c; if (!busy && hex.IsKeyboardFocused && Settings.TryHex(hex.Text, out c)) { ToHsv(c, out h, out sv, out v); busy = true; bar.Value = h; busy = false; show(true); } };
+            var box = new StackPanel { Margin = new Thickness(14) }; box.Children.Add(field); box.Children.Add(barBox); box.Children.Add(hex); show(false);
+            var pop = new Popup
+            {
+                PlacementTarget = at, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true, VerticalOffset = 4,
+                Child = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(14), BorderBrush = (Brush)Window.FindResource("Hair"), BorderThickness = new Thickness(1), Child = box, Margin = new Thickness(0, 0, 12, 14), Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = .18 } }
+            };
+            pop.IsOpen = true;
+        }
+
+        public void SaveShot(string path)
+        {
+            var root = (FrameworkElement)Window.Content; var k = 1.5; var r = new RenderTargetBitmap((int)(root.ActualWidth * k), (int)(root.ActualHeight * k), 96 * k, 96 * k, PixelFormats.Pbgra32);
+            var v = new DrawingVisual(); using (var c = v.RenderOpen()) { var all = new Rect(0, 0, root.ActualWidth, root.ActualHeight); c.DrawRectangle(Brushes.White, null, all); c.DrawRectangle(new VisualBrush(root), null, all); }
+            r.Render(v); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(r)); using (var f = File.Create(path)) e.Save(f);
+        }
+        public void Open(string tab) { F<RadioButton>(tab).IsChecked = true; }
+        public void Preview(string a) { SetAnim(a); Texts(); }
+    }
+}
