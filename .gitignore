@@ -2,3 +2,4 @@ dist/
 *.blend1
 __pycache__/
 art/render/
+meow-cursor-mac/ 
