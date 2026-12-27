@@ -15,13 +15,16 @@ namespace MeowCursor
 
         public Voice()
         {
+                using (var stream=typeof(Voice).Assembly.GetManifestResourceStream("momonga-iyada.wav"))
+                using (var reader=new BinaryReader(stream))
+                    sounds["momonga:iyada"]=new List<byte[]> { reader.ReadBytes((int)stream.Length) };
             using (var r = new BinaryReader(typeof(Voice).Assembly.GetManifestResourceStream("voice.bin")))
                 for (int n = r.ReadUInt16(); n > 0; n--) { string name = r.ReadString(); var wav = r.ReadBytes(r.ReadInt32()); List<byte[]> l; if (!sounds.TryGetValue(name, out l)) sounds[name] = l = new List<byte[]>(); l.Add(wav); }
         }
         public IEnumerable<string> Names { get { return sounds.Keys; } }
         /// <summary>0 is silent, 100 is loud.</summary>
         public int Level { set { lock (gate) { if (level == value) return; level = value; Monitor.Pulse(gate); } } }
-        public string Character { set { string v = value ?? "cat"; lock (gate) { if (character == v) return; character = v; Monitor.Pulse(gate); } } }
+        public string Character { set { string v = value == "usagiGreen" ? "usagi" : value ?? "cat"; lock (gate) { if (character == v) return; character = v; Monitor.Pulse(gate); } } }
         public void Play(string name) { lock (gate) { if (level > 0) { next = name; Monitor.Pulse(gate); } } }
         public void Purr(bool on) { lock (gate) { if (purr != on) { purr = on; Monitor.Pulse(gate); } } }
         public void Start() { new Thread(Run) { IsBackground = true, Name = "voice" }.Start(); }

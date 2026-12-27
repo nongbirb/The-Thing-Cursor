@@ -790,6 +790,21 @@ def apply_pose(rig, char, p, eye_bones, mouth_bones, has_ear2=False, tail_count=
     for mb in mouth_bones:
         b[mb] = (None, None, (1.0, 1.0, 1.0)) if mb == act_mouth else hid
 
+    if 'cap1' in rig.pose.bones:
+        wrist = Matrix.Identity(3)
+        if G('edgeLock'):
+            # Align the blade's cutting edge with the tangent of the swing.
+            # Cancel shoulder rotation in this frame so it cannot turn the flat into the cut.
+            parent = R @ b['body'][1] @ b['spine'][1] @ b['chest'][1] @ b['arm.L'][1]
+            rest = rot(r=8.6) @ rot(y=29)
+            plane = rot(y=-16,r=18)
+            target = plane @ rot(p=G('cutPitch')) @ rot(y=90)
+            local = parent.transposed() @ target @ rest.transposed()
+            wrist = wrist.to_quaternion().slerp(local.to_quaternion(), G('edgeLock')).to_matrix()
+        b['wrist'] = (None, wrist, None)
+        for n in ('cap1', 'cap2'):
+            b[n] = (None, rot(G(n), G(n+'yaw')), None)
+
     for name, (loc, r, sc) in b.items():
         if name not in rig.pose.bones:
             continue

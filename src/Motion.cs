@@ -12,6 +12,7 @@ namespace MeowCursor
     {
         sealed class Layer { public Clip C; public double T, W; public bool Leaving; }
         Body body; float[] a, b; readonly List<Layer> layers = new List<Layer>(); double phase, idle, run, going, look, lookV, sway, swayV, lastX = double.NaN, lastY;
+        readonly double[] plume = new double[6], plumeSpeed = new double[6];
         public Body Body { get { return body; } }
         public float[] Pose; public double Angle; public float HeadX, HeadY;       // HeadX, HeadY: middle of her head from the floor point, on screen, in art units
         public Motion(Body body) { Use(body); }
@@ -19,6 +20,7 @@ namespace MeowCursor
         {
             if (body == next) return;
             body = next; Pose = new float[body.PoseSize]; a = new float[body.PoseSize]; b = new float[body.PoseSize];
+            Array.Clear(plume,0,6); Array.Clear(plumeSpeed,0,6);
             layers.Clear(); body.Sample("idle", 0, Pose);
         }
 
@@ -42,7 +44,7 @@ namespace MeowCursor
         {
             Angle = angle; Spring(ref look, ref lookV, lookTo, 12, dt); Spring(ref sway, ref swayV, Limit(-spin * .16, 1.3), 11, dt);
             double r0 = Ease((v - .9) / 1.6), m0 = Ease((v - .04) / .4); run += (r0 - run) * (1 - Math.Exp(-dt / .07)); going += (m0 - going) * (1 - Math.Exp(-dt / .06));
-            phase += dt * Math.Max(.7 * going, Math.Min(2.6 + 1.5 * run, v / (.284 + .60 * run))); idle += dt / body.Clips["idle"].Seconds;
+            phase += dt * Math.Max(.7 * going, Math.Min(2.6 + 1.5 * run, v / (body.Id=="shin" ? .535 + .39 * run : .284 + .60 * run))); idle += dt / body.Clips["idle"].Seconds;
             body.Sample("idle", idle, Pose); if (going > .001) { body.Sample("walk", phase, a); if (run > .001) { body.Sample("run", phase, b); body.Mix(a, b, 0, (float)run); } body.Mix(Pose, a, 0, (float)going); }
 
             var top = layers.Count > 0 ? layers[layers.Count - 1] : null;
@@ -51,6 +53,12 @@ namespace MeowCursor
             {
                 double hop = top == null || top.C.Name != name ? 99 : t - top.T; if (hop < 99 && top.C.Loop) hop -= top.C.Frames * Math.Round(hop / top.C.Frames);
                 if (top == null || top.Leaving || Math.Abs(hop) > 3.5) { if (top != null && layers.Count > 5) layers.RemoveAt(0); layers.Add(top = new Layer { C = body.Clips[name] }); }
+                // The tuck endpoint and roll seam share the same pose. Crossfading
+                // a spinning layer into a stationary one would shrink the mesh.
+                if (body.Id=="shin" && layers.Count>1) {
+                    string old=layers[layers.Count-2].C.Name;
+                    if ((old=="tuck" && name=="roll") || (old=="roll" && name=="tuck")) top.W=1;
+                }
                 top.T = t;
             }
             for (int i = 0; i < layers.Count; i++)
@@ -61,8 +69,21 @@ namespace MeowCursor
             }
             layers.RemoveAll(l => l.Leaving && l.W <= 0); int full = layers.FindLastIndex(l => l.W >= 1 && !l.Leaving); if (full > 0) layers.RemoveRange(0, full);
 
-            double calm = layers.Count == 0 ? 1 : 1 - layers.Max(l => Ease(l.W) * (l.C.Name == "sit_loop" || l.C.Name == "loaf" ? .15 : .85)); body.Turn(Pose, "neck", look * .4 * calm, 0, 0, 1); body.Turn(Pose, "head", look * .6 * calm, 0, 0, 1);
-            for (int i = 1; i <= 6; i++) body.Turn(Pose, "tail" + i, sway * .19 * calm, 0, 0, 1);
+            bool fixedFace = name=="iyada" || (body.Id=="pikachu" && name=="stalk");
+            double calm = fixedFace ? 0 : layers.Count == 0 ? 1 : 1 - layers.Max(l => Ease(l.W) * (l.C.Name == "sit_loop" || l.C.Name == "loaf" ? .15 : .85)); body.Turn(Pose, "neck", look * .4 * calm, 0, 0, 1); body.Turn(Pose, "head", look * .6 * calm, 0, 0, 1);
+            if (body.Id=="momonga")
+            {
+                // Turn inertia propagates along the plume. The sampled gait supplies footfall motion.
+                double target = Limit(-spin*.032,.21);
+                for(int i=0;i<6;i++)
+                {
+                    Spring(ref plume[i],ref plumeSpeed[i],target,36-2*i,dt);
+                    target=plume[i];
+                    body.Turn(Pose,"tail"+(i+1),target*calm,0,0,1);
+                    body.Turn(Pose,"tail"+(i+1),target*.34*calm,0,1,0);
+                }
+            }
+            else for (int i = 1; i <= 6; i++) body.Turn(Pose, "tail" + i, sway * .19 * calm, 0, 0, 1);
             int h = body.Head * 10; float x = Pose[h + 3], y = Pose[h + 4], z = Pose[h + 5], w = Pose[h + 6], px = Pose[h] + .11f * 2 * (x * y - z * w), py = Pose[h + 1] + .11f * (1 - 2 * (x * x + z * z)), pz = Pose[h + 2] + .11f * 2 * (y * z + x * w), c = (float)Math.Cos(angle), s = (float)Math.Sin(angle);
             HeadX = px * c - py * s; HeadY = -((px * s + py * c) * (float)Body.Tilt + pz * .8910065f);
         }
@@ -78,7 +99,7 @@ namespace MeowCursor
             hwnd = Native.CreateWindowEx(0, "STATIC", "", unchecked((int)0x80000000), 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); dc = Native.GetDC(hwnd); rc = GL.Start(dc); current = this; cats[body] = new LiveCat(body); GL.GenFb(1, out fb);
         }
         /// <summary>fx, fy: fractions of a pixel, so even a slow walk glides.</summary>
-        public Bitmap Draw(Motion m, Coat coat, float u, double fx, double fy, bool dittoFace = false)
+        public Bitmap Draw(Motion m, Coat coat, float u, double fx, double fy, bool dittoFace = false, bool shading = true)
         {
             if (current != this) { GL.wglMakeCurrent(dc, rc); current = this; }
             LiveCat cat; if (!cats.TryGetValue(m.Body, out cat)) cats[m.Body] = cat = new LiveCat(m.Body);
@@ -87,7 +108,7 @@ namespace MeowCursor
             {
                 Free(); w = side * 2; h = up + down; AX = side; AY = up; bits = Marshal.AllocHGlobal(w * h * 4); Picture = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, bits); LiveCat.Tex(ref tex, 0x8058, w, h, 0x1401, false, false); GL.BindFb(0x8D40, fb); GL.FbTexture(0x8D40, 0x8CE0, 0xDE1, tex, 0);
             }
-            GL.BindFb(0x8D40, fb); GL.glClearColor(0, 0, 0, 0); GL.glClear(0x4000); cat.Draw(m.Pose, m.Angle, coat, u, AX + fx, AY + fy, fb, h, dittoFace); GL.glReadPixels(0, 0, w, h, 0x80E1, 0x1401, bits); return Picture;
+            GL.BindFb(0x8D40, fb); GL.glClearColor(0, 0, 0, 0); GL.glClear(0x4000); cat.Draw(m.Pose, m.Angle, coat, u, AX + fx, AY + fy, fb, h, dittoFace, shading); GL.glReadPixels(0, 0, w, h, 0x80E1, 0x1401, bits); return Picture;
         }
         void Free() { if (Picture == null) return; Picture.Dispose(); Picture = null; Marshal.FreeHGlobal(bits); }
         public void Dispose() { Free(); GL.wglMakeCurrent(IntPtr.Zero, IntPtr.Zero); current = null; GL.wglDeleteContext(rc); Native.ReleaseDC(hwnd, dc); Native.DestroyWindow(hwnd); }

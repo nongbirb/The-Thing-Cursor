@@ -46,11 +46,11 @@ namespace MeowCursor
     static class Scene
     {
         public static bool Boxed(Brain b) { return b.InBox && b.Toy != null && b.Toy.Kind == MeowCursor.Toy.Box; }
-        public static void Cat(Graphics g, Studio studio, Motion m, Coat coat, Brain b, double x, double y, float u, bool dittoFace = false, float poof = 0f)
+        public static void Cat(Graphics g, Studio studio, Motion m, Coat coat, Brain b, double x, double y, float u, bool dittoFace = false, float poof = 0f, bool shading = true)
         {
             float ox = 0, oy = 0; bool boxed = Boxed(b); double cy = y + b.Sink * u; int ix = (int)Math.Floor(x), iy = (int)Math.Floor(cy);
             if (boxed) { ox = (float)(b.Toy.X - b.X); oy = (float)(b.Toy.Y - b.Y); if (b.Sink > 0) g.SetClip(new RectangleF((float)x - 4 * u, (float)y - 6 * u, 8 * u, 6 * u + oy)); }
-            var pic = studio.Draw(m, coat, u, x - ix, cy - iy, dittoFace); g.DrawImageUnscaled(pic, ix - studio.AX, iy - studio.AY);
+            var pic = studio.Draw(m, coat, u, x - ix, cy - iy, dittoFace, shading); g.DrawImageUnscaled(pic, ix - studio.AX, iy - studio.AY);
             if (boxed) { g.ResetClip(); Toys.Draw(g, MeowCursor.Toy.Box, (float)x + ox, (float)y + oy, u, 0, true); }        // the front wall hides her legs
             if (Fx.Has(b.Name)) Fx.Draw(g, b.Name, b.T, b.Length, m, b.Clock, (float)x, (float)y, u);
             if (poof > 0f && poof < 1f) Fx.DrawPoof(g, poof, (float)x, (float)y, u);
@@ -71,7 +71,7 @@ namespace MeowCursor
         readonly Dictionary<string, Body> cast; Body body; readonly Motion motion; Studio studio; readonly Brain brain; readonly VolumeWatch volume = new VolumeWatch();
         volatile Settings settings; volatile bool quit; Thread thread;
         WndProc proc; readonly Layer cat = new Layer(), toy = new Layer(); readonly Voice voice = new Voice();
-        bool ldown, rdown, mdown, lheld; int wheel; string error; double toyDrawn = -1, mouseAt = -9, typedAt = -1; uint lastInput; int toyStyle = -1; bool grabbed, dropped;
+        bool ldown, rdown, mdown, lheld, hotkeyRegistered, hotkeyHeld; int wheel; string error; double toyDrawn = -1, mouseAt = -9, typedAt = -1; uint lastInput; int toyStyle = -1; bool grabbed, dropped;
         string dittoForm = "ditto"; double dittoNext = -1, poofAt = -9; readonly Random dittoRng = new Random();
         readonly Stopwatch clock = Stopwatch.StartNew(); readonly System.Collections.Concurrent.ConcurrentQueue<string> wishes = new System.Collections.Concurrent.ConcurrentQueue<string>();
         IntPtr busyA, busyB;
@@ -81,14 +81,21 @@ namespace MeowCursor
         /// <summary>Asks her for a toy by name, or for a "meow".</summary>
         public void Ask(string what) { wishes.Enqueue(what); }
 
-        public Overlay(Body b, Settings st) : this(new Dictionary<string, Body> { { "cat", b } }, st) { }
+        public Overlay(Body b, Settings st) : this(new Dictionary<string, Body> { { b.Id, b } }, st) { }
         public Overlay(Dictionary<string, Body> cast, Settings st)
         {
             this.cast = cast; settings = st.Clone();
             body = PickBody(st.Character);
             motion = new Motion(body); brain = new Brain(body.Clips, Environment.TickCount);
         }
-        Body PickBody(string id) { Body b; return cast.TryGetValue(id, out b) ? b : cast["cat"]; }
+        Body PickBody(string id)
+        {
+            Body b;
+            if (cast.TryGetValue(id, out b)) return b;
+            if (cast.TryGetValue(Settings.DefaultCharacter, out b)) return b;
+            foreach (var v in cast.Values) return v;
+            throw new InvalidOperationException("No character models loaded.");
+        }
         public void Apply(Settings s) { settings = s.Clone(); }
         public void Start() { volume.Start(); voice.Start(); thread = new Thread(Run) { IsBackground = true, Name = "cat", Priority = ThreadPriority.AboveNormal }; thread.SetApartmentState(ApartmentState.STA); thread.Start(); }
         public void Stop() { quit = true; volume.Stop(); voice.Stop(); if (thread != null) thread.Join(1500); Pointer.Laser = false; }
@@ -97,7 +104,7 @@ namespace MeowCursor
         {
             try { Create(); studio = new Studio(body); Loop(); }
             catch (Exception e) { error = e.ToString(); Trace.WriteLine(error); }
-            finally { Pointer.Laser = false; cat.Dispose(); toy.Dispose(); if (studio != null) studio.Dispose(); }
+            finally { Pointer.Laser = false; if (hotkeyRegistered && cat.Hwnd != IntPtr.Zero) Native.UnregisterHotKey(cat.Hwnd, 1); cat.Dispose(); toy.Dispose(); if (studio != null) studio.Dispose(); }
         }
 
         void Create()
@@ -105,13 +112,13 @@ namespace MeowCursor
             proc = Proc;
             var c = new WNDCLASSEX { cbSize = Marshal.SizeOf(typeof(WNDCLASSEX)), lpfnWndProc = Marshal.GetFunctionPointerForDelegate(proc), hInstance = Native.GetModuleHandle(null), lpszClassName = "MeowCursorCat" };
             Native.RegisterClassEx(ref c);
-            var hwnd = cat.Hwnd = Native.CreateWindowEx(WS_EX, "MeowCursorCat", "Meow Cursor cat", unchecked((int)0x80000000), 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, c.hInstance, IntPtr.Zero);
-            toy.Hwnd = Native.CreateWindowEx(WS_EX, "MeowCursorCat", "Meow Cursor toy", unchecked((int)0x80000000), 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, c.hInstance, IntPtr.Zero);
+            var hwnd = cat.Hwnd = Native.CreateWindowEx(WS_EX, "MeowCursorCat", "The Thing Cursor", unchecked((int)0x80000000), 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, c.hInstance, IntPtr.Zero);
+            toy.Hwnd = Native.CreateWindowEx(WS_EX, "MeowCursorCat", "The Thing Cursor toy", unchecked((int)0x80000000), 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, c.hInstance, IntPtr.Zero);
             if (hwnd == IntPtr.Zero || toy.Hwnd == IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
             // raw input only listens; unlike a mouse hook it can never slow the real mouse down
             var d = new[] { new RAWINPUTDEVICE { UsagePage = 1, Usage = 2, Flags = 0x100, Target = hwnd } };
             if (!Native.RegisterRawInputDevices(d, 1, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) throw new System.ComponentModel.Win32Exception();
-            Native.RegisterHotKey(hwnd, 1, 0x4000 | 1 | 2, 0x4D);        // Ctrl+Alt+M, no repeat
+            hotkeyRegistered = Native.RegisterHotKey(hwnd, 1, 0x4000 | 1 | 2, 0x4D);        // Ctrl+Alt+M, no repeat; falls back to GetAsyncKeyState if NVIDIA/Discord holds it
             busyA = Native.LoadCursor(IntPtr.Zero, (IntPtr)32514); busyB = Native.LoadCursor(IntPtr.Zero, (IntPtr)32650);
         }
 
@@ -149,6 +156,12 @@ namespace MeowCursor
             while (!quit)
             {
                 MSG m; while (Native.PeekMessage(out m, IntPtr.Zero, 0, 0, 1)) Native.DispatchMessage(ref m);
+                if (!hotkeyRegistered)
+                {
+                    bool down = (Native.GetAsyncKeyState(0x11) & 0x8000) != 0 && (Native.GetAsyncKeyState(0x12) & 0x8000) != 0 && (Native.GetAsyncKeyState(0x4D) & 0x8000) != 0;
+                    if (down && !hotkeyHeld) { var t = ToggleRequested; if (t != null) t(); }
+                    hotkeyHeld = down;
+                }
                 var st = settings; double now = clock.Elapsed.TotalSeconds;
                 if (now > checkAt) { checkAt = now + .5; full = Fullscreen(); covered = st.HideFullscreen && full; }
                 bool show = st.Enabled && !covered;
@@ -157,9 +170,12 @@ namespace MeowCursor
                 {
                     string gone; while (wishes.TryDequeue(out gone)) { } cat.Hide(); toy.Hide(); voice.Purr(false);
                     ldown = rdown = mdown = false; wheel = 0; last = now;
-                    Native.MsgWaitForMultipleObjects(0, IntPtr.Zero, false, 200, 0x4FF); continue;
+                    Native.MsgWaitForMultipleObjects(0, IntPtr.Zero, false, hotkeyRegistered ? 200u : 40u, 0x4FF); continue;
                 }
                 POINT p; if (!Native.GetCursorPos(out p)) { Thread.Sleep(50); last = clock.Elapsed.TotalSeconds; continue; }        // locked screen
+#if LIVECHECK
+                if (ProbeTarget != null) p = ProbeTarget();
+#endif
                 var ci = new CURSORINFO { cbSize = Marshal.SizeOf(typeof(CURSORINFO)) }; bool gotCursor = Native.GetCursorInfo(ref ci);
                 var at = Native.MonitorFromPoint(placed ? new POINT((int)brain.X, (int)(brain.Y - s.Height / 2)) : p, 2); placed = true;     // the screen she is on
                 if (at != mon)
@@ -174,10 +190,14 @@ namespace MeowCursor
                 s.Busy = gotCursor && (ci.hCursor == busyA || ci.hCursor == busyB);
                 s.Typing = Typed(now);
                 s.LeftDown = ldown && !grabbed; s.RightDown = rdown; s.MiddleDown = mdown; s.LeftHeld = lheld; s.Wheel = wheel; s.Volume = volume.TakeChange();
+#if LIVECHECK
+                if (Interlocked.Exchange(ref ProbeClick,0)==1) s.LeftDown=true;
+#endif
                 ldown = rdown = mdown = false; wheel = 0;
                 string wish; if (wishes.TryDequeue(out wish))
                 {
-                    if (wish == "transform" && st.Character == "ditto") DittoTransform(st, now, true);
+                    if (wish=="preview-iyada" && st.Character=="momonga") voice.Play("iyada");
+                    else if (wish == "transform" && st.Character == "ditto") DittoTransform(st, now, true);
                     else if (wish == "revert" && st.Character == "ditto") { if (dittoForm != "ditto") { dittoForm = "ditto"; poofAt = now; } dittoNext = now + 22 + dittoRng.NextDouble() * 18; }
                     else if (wish.StartsWith("ditto:") && st.Character == "ditto")
                     {
@@ -241,7 +261,7 @@ namespace MeowCursor
             cat.Fit((int)Math.Ceiling(1.5 * u) + 3, (int)Math.Ceiling(1.75 * u) + 3, (int)Math.Ceiling(.8 * u) + 3); cat.Gfx.Clear(Color.Transparent);
             bool dittoFace = st.Character == "ditto" && activeId != "ditto";
             float poof = (float)((now - poofAt) / .48);
-            Scene.Cat(cat.Gfx, studio, motion, st.CoatFor(activeId), brain, cat.AX + brain.X - Math.Floor(brain.X), cat.AY + brain.Y - Math.Floor(brain.Y), u, dittoFace, poof); cat.Put(brain.X, brain.Y, true, 255);
+            Scene.Cat(cat.Gfx, studio, motion, st.CoatFor(activeId), brain, cat.AX + brain.X - Math.Floor(brain.X), cat.AY + brain.Y - Math.Floor(brain.Y), u, dittoFace, poof, st.Shading); cat.Put(brain.X, brain.Y, true, 255);
         }
 
         void DrawToy(float u)
@@ -253,6 +273,10 @@ namespace MeowCursor
             if (redraw) { toyDrawn = look; toy.Gfx.Clear(Color.Transparent); Scene.Toy(toy.Gfx, t, toy.AX + (float)fx, toy.AY + (float)fy, u); }
             toy.Put(t.X, t.Y, redraw, 255);
         }
+#if LIVECHECK
+        internal Func<POINT> ProbeTarget;
+        internal int ProbeClick;
+#endif
         public volatile int Pictures;                                    // drawn so far
         public IntPtr CatWindow { get { return cat.Hwnd; } }
         public IntPtr ToyWindow { get { return toy.Hwnd; } }

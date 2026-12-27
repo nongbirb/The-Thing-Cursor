@@ -106,6 +106,27 @@ def char_parts(char, p):
         P['tail3'] = capsule(p, (0.11, 0.45, 0.315), (0.14, 0.46, 0.405), 0.042, 0.036)
     else:
         P['tail1'] = ell(p, (0.0, 0.31, 0.205), (0.085, 0.085, 0.080))
+    if char=='momonga':
+        del P['tail1']
+        for sign,side in ((1,'L'),(-1,'R')):
+            # Sweep the rim out from the skull, then curl the crown inward.
+            base=capsule(p,(sign*.212,.012,.864),(sign*.259,.015,.962),.083,.098)
+            hook=capsule(p,(sign*.258,.015,.964),(sign*.195,-.004,1.031),.096,.078)
+            P['ear.'+side]=smin(base,hook,.026)
+            fan=ell(p,(sign*.362,-.022,.556),(.146,.155,.135))
+            for j in range(3):
+                fan=smin(fan,ell(p,(sign*(.431-.023*j),-.034,.626-.067*j),(.081,.113,.055)),.016)
+            P['head']=smin(P['head'],fan,.036)
+            for j in (-1,0,1):
+                key='arm.'+side
+                P[key]=smin(P[key],ell(p,(sign*(.405+.019*j),-.099,.279+.014*j),(.017,.032,.026)),.009)
+    if char=='pikachu':
+        del P['tail1']
+        P['chest']=ell(p,(0,.01,.375),(.357,.313,.282))
+        P['hips']=ell(p,(0,.012,.239),(.338,.293,.19))
+        for s,k in ((1,'L'),(-1,'R')):
+            del P['leg.'+k], P['arm.'+k]
+            P['ear.'+k]=capsule(p,(s*.207,.015,.817),(s*.372,.012,1.044),.092,.009)
     return P
 
 def body_sdf(char, p):
@@ -113,11 +134,13 @@ def body_sdf(char, p):
     trunk = smin(smin(P['head'], P['chest'], 0.14), P['hips'], 0.13)
     d = trunk
     if char == 'usagi':
-        ears = np.minimum(smin(P['ear.L'], P['ear.L2'], 0.02), smin(P['ear.R'], P['ear.R2'], 0.02))
+        # Continuous surface independent of the two articulated bone segments.
+        ears = np.minimum(*(capsule(p, (s*.078,.02,.855), (s*.088,.02,1.24), .075,.060) for s in (-1,1)))
         d = smin(d, ears, 0.032)
     else:
         ears = np.minimum(P['ear.L'], P['ear.R'])
         d = smin(d, ears, 0.052)
+    if char=='pikachu': return d  # Separate paws leave the torso weights intact.
     arms = np.minimum(P['arm.L'], P['arm.R'])
     legs = np.minimum(P['leg.L'], P['leg.R'])
     d = smin(d, arms, 0.045)
@@ -125,6 +148,7 @@ def body_sdf(char, p):
     if char == 'hachiware':
         tl = smin(smin(P['tail1'], P['tail2'], 0.035), P['tail3'], 0.035)
     else:
+        if char=='momonga': return d
         tl = P['tail1']
     return smin(d, tl, 0.042)
 
@@ -507,7 +531,17 @@ def build_face_decals(char, bvh, mats, rig, ad):
     return built
 
 # ------------------------------------------------------------------ Build + Rig + Export one character
-def build_and_export(char):
+def build_and_export(char, green=False):
+    from green import outfit, colors
+    name = 'usagiGreen' if green else char
+    if green:
+        MAT_ID.update({key: i for i,key in enumerate(colors, 24)})
+    if char=='momonga':
+        import momonga as mo
+        MAT_ID.update(Sky=38,Cloud=39,Plum=40)
+    if char=='pikachu':
+        import pikachu as pk
+        MAT_ID.update(Fur=47,Paw=48,Coal=41,Berry=42,Cocoa=43,Lemon=44,Drop=46)
     clear_scene()
     scene = bpy.context.scene
 
@@ -618,6 +652,9 @@ def build_and_export(char):
         eye_bones = ['eyes_def', 'eyes_blank', 'eyes_teary', 'eyes_shut']
         mouth_bones = ['mouth_pout', 'mouth_yaha', 'mouth_blep']
 
+    if char=='momonga':
+        eye_bones=['eyes_def','eyes_shut','eyes_peace','eyes_teary']
+        mouth_bones=['mouth_def','mouth_yell','mouth_o','mouth_peace','mouth_sob']
     BONES = [
         ('dir',   (0, 0, 0.0),    (0, 0, 0.10),  None),
         ('root',  (0, 0, 0.0),    (0, 0, 0.12),  'dir'),
@@ -632,7 +669,7 @@ def build_and_export(char):
         if char == 'usagi':
             BONES.append(('ear.' + k,       (s * 0.078, 0.02, 0.85), (s * 0.083, 0.02, 1.06), 'head'))
             BONES.append(('ear.' + k + '2', (s * 0.083, 0.02, 1.06), (s * 0.088, 0.02, 1.24), 'ear.' + k))
-        elif char == 'chiikawa':
+        elif char in ('chiikawa','momonga'):
             BONES.append(('ear.' + k, (s * 0.22, 0.02, 0.84), (s * 0.25, 0.02, 0.96), 'head'))
         else:
             BONES.append(('ear.' + k, (s * 0.20, 0.02, 0.82), (s * 0.29, 0.03, 1.04), 'head'))
@@ -640,13 +677,32 @@ def build_and_export(char):
         BONES.append(('arm.' + k, (s * ax_s, -0.02, 0.39), (s * (ax_s + 0.12), -0.09, 0.31), 'chest'))
         BONES.append(('leg.' + k, (s * 0.125, 0.0, 0.15),  (s * 0.132, -0.02, 0.04), 'hips'))
 
-    if char == 'hachiware':
+    if char=='momonga':
+        for sign,side in ((1,'L'),(-1,'R')):
+            BONES.append(('fist'+side,(sign*.30,-.12,.39),(sign*.30,-.12,.49),'chest'))
+            BONES.append(('paw'+side,(sign*.32,-.12,.39),(sign*.32,-.12,.49),'chest'))
+        for i in range(6):
+            BONES.append(('tail'+str(i+1),mo.joint(i),mo.joint(i+1),'hips' if not i else 'tail'+str(i)))
+    elif char == 'hachiware':
         BONES.append(('tail1', (0.0, 0.25, 0.20),  (0.06, 0.38, 0.24), 'hips'))
         BONES.append(('tail2', (0.06, 0.38, 0.24), (0.11, 0.45, 0.32), 'tail1'))
         BONES.append(('tail3', (0.11, 0.45, 0.32), (0.14, 0.46, 0.41), 'tail2'))
     else:
         BONES.append(('tail1', (0.0, 0.27, 0.20), (0.0, 0.38, 0.22), 'hips'))
 
+    if green:
+        BONES.extend([('wrist',(.433,-.147,.337),(.433,-.147,.47),'arm.L'),
+                      ('cap1',(0,.24,.72),(0,.47,.68),'head'),
+                      ('cap2',(0,.47,.68),(0,.70,.64),'cap1')])
+    if char=='pikachu':
+        eye_bones=['eyes_def','eyes_shut']
+        mouth_bones=['mouth_def','mouth_sleep','mouth_o']
+        BONES.append(('ball',(0,0,.5),(0,0,.6),'root'))
+        for s,k in ((1,'L'),(-1,'R')):
+            BONES.append(('curl'+k,(s*.23,-.10,.40),(s*.23,-.10,.48),'chest'))
+            BONES.append(('pad'+k,(s*.15,-.08,.17),(s*.15,-.08,.25),'hips'))
+            BONES.append(('toe'+k,(s*.16,0,.145),(s*.16,0,.21),'hips'))
+            BONES.append(('elbow'+k,(s*.27,-.02,.39),(s*.27,-.02,.46),'chest'))
     for eb in eye_bones:
         BONES.append((eb, (0, -0.34, 0.62), (0, -0.34, 0.70), 'head'))
     for mb in mouth_bones:
@@ -685,6 +741,14 @@ def build_and_export(char):
     face_lock = face_lock * face_lock * (3.0 - 2.0 * face_lock)
     W *= (1.0 - face_lock[:, None])
     W[:, head_idx] += face_lock
+    if char == 'usagi':
+        for sign, side in ((1, 'L'), (-1, 'R')):
+            mask = (vz > .955) & (vx*sign > 0)
+            t = np.clip((vz[mask] - .955)/.21, 0, 1)
+            t = t*t*(3-2*t)
+            W[mask] = 0
+            W[mask, pnames.index('ear.'+side)] = 1-t
+            W[mask, pnames.index('ear.'+side+'2')] = t
     W[W < 0.02] = 0.0
     W /= W.sum(1, keepdims=True)
     for j, pname in enumerate(pnames):
@@ -696,12 +760,32 @@ def build_and_export(char):
     # 6. Project crisp face & expression decals onto body surface
     me.calc_loop_triangles()
     bvh = BVHTree.FromPolygons([tuple(v) for v in V], [tuple(t.vertices) for t in me.loop_triangles])
-    decals = build_face_decals(char, bvh, mats, rig, ad)
+    decals = pk.details(bvh,mats,rig,ad) if char=='pikachu' else mo.details(bvh,mats,rig,ad) if char=='momonga' else build_face_decals(char, bvh, mats, rig, ad)
 
     # 7. Export directly to CAT3 binary format (exact compatibility with src/Live.cs!)
-    objs = [body] + decals
+    objs = [body] + decals + (outfit(rig, mats) if green else [])
+    clips = pk.clips() if char=='pikachu' else mo.clips() if char=='momonga' else CA.make_clips(char)
+    if green:
+        clips['slash'] = (21, False, clips['tap_l'][2])
+
+    def apply(cname,t_norm):
+        fn=clips[cname][2]
+        pose = fn(t_norm)
+        if green:
+            from green import animate
+            animate(pose, cname, t_norm)
+        CA.apply_pose(rig, char, pose, eye_bones, mouth_bones, has_ear2=has_ear2, tail_count=tail_count)
+
+        if char=='pikachu': pk.follow(rig,cname,t_norm,pose)
+        if char=='momonga': mo.follow(rig,cname,t_norm,pose)
+
+    return export_model(name, rig, objs, clips, apply, MAT_ID, body)
+
+
+def export_model(name, rig, objs, clips, apply, materials, body=None):
+    """Write the same CAT3 stream from a rig and a normalized pose callback."""
     bones = [b.name for b in rig.data.bones if any(b.name in o.vertex_groups for o in objs)]
-    assert len(bones) <= 32, f"{char} has {len(bones)} bones (> 32 shader limit!)"
+    assert len(bones) <= 32, f"{name} has {len(bones)} bones (> 32 shader limit!)"
 
     pos, att, idx, wgt, mat_arr, tri, base_v = [], [], [], [], [], [], 0
     for o in objs:
@@ -717,6 +801,10 @@ def build_and_export(char):
                 va = np.empty(nv, 'f4')
                 m_o.attributes[kf].data.foreach_get('value', va)
                 a_arr[:, i_f] = va
+        if name=='pikachu' and m_o.materials[0].name=='Paw':
+            normals=np.empty(nv*3,'f4')
+            m_o.vertices.foreach_get('normal',normals)
+            a_arr[:,:3]=normals.reshape(nv,3)
         att.append(a_arr)
         gi = [bones.index(g.name) if g.name in bones else 0 for g in o.vertex_groups]
         I = np.zeros((nv, 4), 'u1')
@@ -728,7 +816,7 @@ def build_and_export(char):
         w_sum = np.maximum(W_o.sum(1, keepdims=True), 1e-6)
         idx.append(I)
         wgt.append(W_o / w_sum)
-        mat_arr.append(np.full((nv, 1), MAT_ID[m_o.materials[0].name.split('.')[0]], 'f4'))
+        mat_arr.append(np.full((nv, 1), materials[m_o.materials[0].name.split('.')[0]], 'f4'))
         t_arr = np.empty(len(m_o.loop_triangles) * 3, 'i4')
         m_o.loop_triangles.foreach_get('vertices', t_arr)
         tri.append(t_arr + base_v)
@@ -745,17 +833,16 @@ def build_and_export(char):
     for o in objs:
         o.hide_viewport = True
 
-    clips = CA.make_clips(char)
     out.append(struct.pack('<I', len(clips)))
     bad = 0
     for cname, (frames, loop, fn) in clips.items():
-        fps = CA.FPS[cname]
+        fps = 30 if cname == 'slash' else CA.FPS.get(cname,24)
         sec = frames / fps
         nsamp = max(8, round(sec * RATE))
         d = np.empty((nsamp, len(bones), 10), '<f4')
         for i in range(nsamp):
             t_norm = i / nsamp if loop else i / (nsamp - 1)
-            CA.apply_pose(rig, char, fn(t_norm), eye_bones, mouth_bones, has_ear2=has_ear2, tail_count=tail_count)
+            apply(cname,t_norm)
             bpy.context.view_layer.update()
             for j, bn in enumerate(bones):
                 p_b, q_b, s_b = rig.pose.bones[bn].matrix.decompose()
@@ -765,15 +852,22 @@ def build_and_export(char):
 
     for o in objs:
         o.hide_viewport = False
-    CA.apply_pose(rig, char, clips['idle'][2](0.0), eye_bones, mouth_bones, has_ear2=has_ear2, tail_count=tail_count)
+    apply('idle',0.0)
     bpy.context.view_layer.update()
 
     raw = b''.join(out)
     comp = zlib.compressobj(9, zlib.DEFLATED, -15)
     z = comp.compress(raw) + comp.flush()
-    bin_path = os.path.join(ROOT, 'assets', f'{char}3d.bin')
+    bin_path = os.path.join(ROOT, 'assets', f'{name}3d.bin')
     with open(bin_path, 'wb') as fp:
         fp.write(z)
+
+    if name=='pikachu':
+        import pikachu
+        pikachu.bake(rig,apply,clips)
+    if name=='momonga':
+        import momonga
+        momonga.bake(rig,apply,clips)
 
     # Scrub any file-browser personal paths before saving .blend!
     for scr in bpy.data.screens:
@@ -782,9 +876,9 @@ def build_and_export(char):
                 if sp.type == 'FILE_BROWSER' and sp.params:
                     sp.params.directory = b'/' * 900
                     sp.params.directory = b'//'
-    blend_path = os.path.join(HERE, f'{char}.blend')
+    blend_path = os.path.join(HERE, f'{name}.blend')
     bpy.ops.wm.save_as_mainfile(filepath=blend_path, compress=True)
-    summary = f"EXPORT {char}: {len(bones)} bones, {base_v} verts, {len(raw)>>10} KB raw, {len(z)>>10} KB packed, bad={bad}"
+    summary = f"EXPORT {name}: {len(bones)} bones, {base_v} verts, {len(raw)>>10} KB raw, {len(z)>>10} KB packed, bad={bad}"
     print(summary)
     return summary
 
@@ -792,4 +886,15 @@ def build_all():
     return [build_and_export(c) for c in ('chiikawa', 'hachiware', 'usagi')]
 
 if __name__ == '__main__':
-    build_all()
+    if '--pikachu' in sys.argv:
+        build_and_export('pikachu')
+    elif '--momonga' in sys.argv:
+        build_and_export('momonga')
+    elif '--green' in sys.argv:
+        build_and_export('usagi', True)
+    elif '--usagi' in sys.argv:
+        build_and_export('usagi')
+        build_and_export('usagi', True)
+    else:
+        build_all()
+        build_and_export('usagi', True)

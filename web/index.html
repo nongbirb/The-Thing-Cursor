@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Thing Cursor — Fan-Made Desktop Buddies</title>
+  <meta name="description" content="Fan-made 3D sticker desktop buddies for Windows 10 & 11, inspired by Cat Cursor. Try all 10 buddies live right in your browser." />
+  <link rel="icon" href="favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <main class="bento">
+      <!-- Left: Large Interactive 3D Playground Stage -->
+      <section class="stage-card" id="stageWrap">
+        <div class="stage-top">
+          <div class="stage-who">
+            <span class="fps-dot" aria-hidden="true"></span>
+            <span id="stageName">Usagi • Link</span>
+          </div>
+          <div class="stage-tools">
+            <button class="tool-btn primary" id="actionBtn" type="button">Sword Slash!</button>
+            <button class="tool-btn" id="darkLinkBtn" type="button" style="display:none">Dark Link</button>
+            <button class="tool-btn active" id="shadingBtn" type="button" title="Toggle soft light & shadow">Shading: ON</button>
+            <button class="tool-btn active" id="buddyBtn" type="button" title="Toggle live buddy chasing your cursor">Cursor Buddy: ON</button>
+          </div>
+        </div>
+
+        <div class="stage-viewport">
+          <div class="stage-floor" aria-hidden="true"></div>
+          <canvas id="stageCanvas" aria-label="Interactive 3D character preview"></canvas>
+          <div class="stage-loading" id="stageLoading">Loading buddy…</div>
+        </div>
+
+        <div class="stage-bottom">
+          <span>Drag to spin 360° · Click buddy to play signature move</span>
+          <span>Live WebGL2 · Full refresh rate</span>
+        </div>
+
+        <!-- Original Cat Support Overlay (Cat never spawns on stage or cursor) -->
+        <div class="cat-overlay" id="catOverlay" role="dialog" aria-labelledby="catOverlayTitle">
+          <svg class="cat-overlay-art" viewBox="0 0 120 120" aria-hidden="true">
+            <ellipse cx="60" cy="96" rx="46" ry="15" fill="#e9b53a"/>
+            <path d="M84 86 Q102 82 104 68" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+            <path d="M34 54 L29 22 L51 37 A30 26 0 0 1 69 37 L91 22 L86 54 C93 64 91 84 79 92 C72 96 48 96 41 92 C29 84 27 64 34 54 Z" fill="#050505" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
+            <path d="M84 86 Q102 82 104 68" fill="none" stroke="#050505" stroke-width="5.5" stroke-linecap="round"/>
+            <circle cx="48" cy="59" r="6.5" fill="none" stroke="#e9b53a" stroke-width="2.8"/>
+            <circle cx="72" cy="59" r="6.5" fill="none" stroke="#e9b53a" stroke-width="2.8"/>
+          </svg>
+          <h2 id="catOverlayTitle">Looking for the Original Cat?</h2>
+          <p>
+            <strong>The Thing Cursor</strong> is a free, non-commercial fan-made project inspired by <strong>Cat Cursor</strong>
+            by <strong>Bitan Paul</strong> (<a class="inline-x" href="https://x.com/bitan_builds" target="_blank" rel="noopener noreferrer">@bitan_builds</a>).
+            To support the legend who invented it, the classic Cat is intentionally not included here.
+            Visit <strong>catcursor.space</strong> to get the official Cat plus
+            <strong>25+ adorable animals</strong> across Windows, Mac &amp; Linux.
+          </p>
+          <div class="cat-overlay-actions">
+            <a class="btn-amber" href="https://www.catcursor.space/" target="_blank" rel="noopener noreferrer">
+              <span>Support Original at catcursor.space ↗</span>
+            </a>
+            <button class="tool-btn" id="closeCatOverlay" type="button" style="height:46px;padding:0 18px;border-radius:23px">Back to buddies</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Direct Download + Buddy Picker + Original Tribute -->
+      <aside class="side-col">
+        <div class="hero-card">
+          <div class="brand-row">
+            <div class="brand-left">
+              <img class="brand-icon" src="icon.png" alt="The Thing Cursor" />
+              <div>
+                <h1 class="brand-title">The Thing Cursor</h1>
+                <p class="brand-sub">Fan-made 3D desktop buddies for Windows 10 &amp; 11</p>
+              </div>
+            </div>
+            <a class="x-pill" id="navX" href="https://x.com/0xbobaa" target="_blank" rel="noopener noreferrer" aria-label="@0xbobaa on X" title="@0xbobaa on X">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+              </svg>
+            </a>
+          </div>
+
+          <div class="cta-row">
+            <a class="btn-download" id="downloadBtn" href="#download">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3 5.55 10.35 4.5v7.1H3V5.55zm0 12.9 7.35 1.05v-7.05H3v6zm8.25 1.18L21 21v-8.55h-9.75v7.18zm0-15.26v7.23H21V3l-9.75 1.37z"/>
+              </svg>
+              <span>Download for Windows</span>
+            </a>
+            <a class="btn-coffee" id="coffeeBtn" href="https://ko-fi.com/boba5000" target="_blank" rel="noopener noreferrer">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+                <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+                <line x1="6" y1="2" x2="6" y2="4" />
+                <line x1="10" y1="2" x2="10" y2="4" />
+                <line x1="14" y1="2" x2="14" y2="4" />
+              </svg>
+              <span>Buy me a coffee</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="picker-card">
+          <div class="picker-head">
+            <span class="picker-title">Pick a character</span>
+            <span class="picker-hint">Play live — move your mouse!</span>
+          </div>
+          <div class="char-grid" id="charGrid"></div>
+        </div>
+
+        <div class="credit-card">
+          <div class="credit-foot" style="border-top:none;padding-top:0">
+            <span>Free fan-made · Windows 10 &amp; 11 · OpenGL 3.3+</span>
+            <a class="love-link" id="footerX" href="https://x.com/0xbobaa" target="_blank" rel="noopener noreferrer">
+              <span>Made with</span>
+              <span class="heart" aria-hidden="true">♥</span>
+              <span>by @0xbobaa</span>
+            </a>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Full-Width Clickable Hype Banner for Original Cat Cursor -->
+    <div class="shill-banner">
+      <a class="shill-hit" href="https://www.catcursor.space/" target="_blank" rel="noopener noreferrer" aria-label="Support the original Cat Cursor at catcursor.space"></a>
+      <div class="shill-logo-box">
+        <img class="shill-logo" src="catcursor-banner.png" alt="Cat cursor" />
+      </div>
+      <div class="shill-copy">
+        <span class="shill-badge">100% WORTH IT · THE ORIGINAL</span>
+        <h2 class="shill-title">Seriously, go buy the original Cat Cursor.</h2>
+        <p class="shill-desc">
+          We intentionally left the Cat out so you'd go support the legend who invented it —
+          <strong>Bitan Paul</strong> (<a class="inline-x" href="https://x.com/bitan_builds" target="_blank" rel="noopener noreferrer">@bitan_builds</a>).
+          <strong>$5 once</strong> gets you the original Cat + <strong>25+ absurdly cute animals</strong>
+          on Windows, Mac &amp; Linux. Zero subscriptions, pure joy.
+        </p>
+      </div>
+      <span class="shill-cta">Go to catcursor.space ↗</span>
+    </div>
+  </div>
+
+  <!-- Live Web Cursor Buddy -->
+  <canvas id="buddyCanvas" aria-hidden="true"></canvas>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

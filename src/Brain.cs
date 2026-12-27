@@ -95,6 +95,10 @@ namespace MeowCursor
                 rollLeft = .32; rollSpeed = Clamp(rollSpeed * .5 - s.Wheel / 120.0 * .8, -2.4, 2.4); if (Math.Abs(rollSpeed) < .7) rollSpeed = s.Wheel > 0 ? -.7 : .7;
                 if (Doing != "roll") Start("roll", Rolling());
             }
+            else if (s.LeftDown && !s.MiddleDown && !s.RightDown && anims.ContainsKey("slash") && Calm && !InBox && !(Toy != null && Toy.Held))
+            {
+                if (Name != "slash" || T >= Length * .76) Start("tap", Tap("slash"));
+            }
             else if (click && Near && Calm && catV < 1.5 * h && !(Toy != null && Toy.Held)) Start("tap", Tap(s.MiddleDown ? "both" : s.RightDown ? "tap_r" : "tap_l"));
             else if (busyFor > .35 && Near && Calm) Start("load", Waiting());
 
@@ -125,6 +129,11 @@ namespace MeowCursor
         public void Ask(string what)
         {
             Toy t; if (what == "meow") { Start("meow", MeowNow(true)); return; }
+            if ((what=="pikadance" || what=="pokeball" || what=="iyada" || (what=="startle" && anims.ContainsKey("iyada")) || what=="please" || what=="cry") && anims.ContainsKey(what))
+            { Start("tap",DisplayPose(what,true)); return; }
+            if (what=="hipdance" && anims.ContainsKey(what)) { Start("tap",HipDance()); return; }
+            if ((what=="wave" || what=="victory" || what=="hero" || what=="groove") && anims.ContainsKey(what))
+            { Start("tap", Tap(what)); return; }
             if (what == "dance" && anims.ContainsKey("dance")) { Start("dance", Dance()); return; }
             if (Enum.TryParse(what, out t)) { Toy = null; Start(what.ToLowerInvariant(), Play(t)); }
         }
@@ -139,6 +148,9 @@ namespace MeowCursor
             add("wander", 24); add("zoomies", 4); add("sit", 8); add("groom", 10); add("scratch", 5); add("yawn", 6); add("loaf", 8); add("nap", 6); add("stretch", 5);
             add("tail", 5); add("belly", 6); add("sneeze", 3); add("startle", 2); add("stare", 6); add("visit", 8); add("hunt", 8);
             if (anims.ContainsKey("dance")) add("dance", 16);
+            if (anims.ContainsKey("pikadance")) { add("pikadance",5); add("pokeball",5); }
+            if (anims.ContainsKey("iyada")) { add("iyada",7); add("please",6); add("cry",4); }
+            if (anims.ContainsKey("hero")) { add("wave",6); add("hero",6); add("victory",5); add("groove",6); add("hipdance",5); }
             if (s.Toys && Toy == null && toyWait < 0) { add("yarn", 11); add("mouse", 9); add("butterfly", 9); add("box", 9); add("cushion", 7); }
             double sum = 0, r; foreach (var p in list) sum += p.Value; r = rnd.NextDouble() * sum; string pick = list[list.Count - 1].Key;
             foreach (var p in list) if ((r -= p.Value) < 0) { pick = p.Key; break; }
@@ -156,7 +168,7 @@ namespace MeowCursor
                 case "groom": return Then(Turn(1, 7), To(1), Hold("groom", Rand(5, 10)));
                 case "scratch": return Then(Turn(0, 1), To(1), Hold("scratch", Rand(1.5, 3)), Hold("sit_loop", Rand(.6, 1.5)));
                 case "yawn": return Then(Turn(0, 1, 7), To(1), Say("yawn", "yawn", .3, false), Hold("sit_loop", Rand(.8, 2)));
-                case "loaf": return Then(Turn(7, 0, 1), To(2), Hold("loaf", Rand(8, 18)));
+                case "loaf": return Then(Turn(7, 0, 1), To(anims.ContainsKey("hero") ? 1 : 2), Hold("loaf", Rand(8, 18)));
                 case "nap": return Nap(Rand(18, 45));
                 case "stretch": return Then(To(0), Once("stretch"));
                 case "tail": return Then(To(0), Hold("tail", Rand(2, 4)), Hold("idle", .8));
@@ -166,6 +178,9 @@ namespace MeowCursor
                 case "stare": return Then(Turn(1, 7, 2, 6, 3), To(1), Hold("stare", Rand(4, 9)));
                 case "visit": return Visit();
                 case "hunt": return Hunt();
+                case "pikadance": case "pokeball": case "iyada": case "please": case "cry": return DisplayPose(n,false);
+                case "hipdance": return HipDance();
+                case "wave": case "hero": case "victory": case "groove": return Tap(n);
                 case "dance": return Dance();
                 default: return Play((Toy)Enum.Parse(typeof(Toy), n, true));
             }
@@ -262,8 +277,55 @@ namespace MeowCursor
                 yield return 0;
             }
         }
-        IEnumerable<int> Tap(string n) { foreach (int q in To(0, 2)) yield return q; Face(s.X, s.Y + .25 * h); foreach (int q in Once(n)) yield return q; foreach (int q in Hold("idle", .4)) yield return q; }
-        IEnumerable<int> Rolling() { foreach (int q in To(0, 2)) yield return q; while (rollLeft > 0) { Loop("roll", rollSpeed); yield return 0; } rollSpeed = 0; }
+        IEnumerable<int> HipDance()
+        {
+            double previous=Aim;
+            foreach(int q in Turn(4)) yield return q;
+            while(Math.Abs(Motion.Wrap(Aim-Angle))>.02) { Loop("idle",1); yield return 0; }
+            foreach(int q in Once("hipdance")) yield return q;
+            Aim=previous;
+            foreach(int q in Hold("idle",.48)) yield return q;
+        }
+        IEnumerable<int> DisplayPose(string n,bool asked)
+        {
+            return Then(To(0,2),Turn(0),n=="iyada" ? Say(n,n,.12,asked) : Once(n),Hold("idle",.4));
+        }
+        IEnumerable<int> Tap(string n) { foreach (int q in To(0, 2)) yield return q; if (!anims.ContainsKey(n)) yield break; Face(s.X, s.Y + .25 * h); foreach (int q in Once(n)) yield return q; foreach (int q in Hold("idle", .4)) yield return q; }
+        IEnumerable<int> Rolling()
+        {
+            foreach (int q in To(0, 2)) yield return q;
+            if (anims.ContainsKey("tuck"))
+            {
+                do
+                {
+                    foreach(int q in Once("tuck")) yield return q;
+                    // Stay curled across turn boundaries, only unfolding after the final turn.
+                    int direction = Math.Sign(rollSpeed);
+                    double frames = anims["roll"].Frames;
+                    double boundary = frames;
+                    do {
+                        double rate = Clamp(Math.Abs(rollSpeed),1,1.65);
+                        Loop("roll", direction*rate);
+                        if (Math.Abs(T)>=boundary)
+                        {
+                            if (rollLeft<=0) break;
+                            boundary+=frames;
+                        }
+                        yield return 0;
+                    } while (true);
+                    foreach(int q in Once("tuck",-1)) yield return q;
+                    // Keep the wheel responsive while settling back into idle.
+                    if (rollLeft<=0) rollSpeed=0;
+                    for(double until=Clock+.4;Clock<until && rollLeft<=0;)
+                    {
+                        Loop("idle",1);
+                        yield return 0;
+                    }
+                } while(rollLeft>0);
+            }
+            else while(rollLeft>0) { Loop("roll",rollSpeed); yield return 0; }
+            rollSpeed=0;
+        }
         IEnumerable<int> Petted()
         {
             foreach (int q in To(0, 2)) yield return q; want = Dir == 1 || Dir == 7 ? Dir : 0;
@@ -295,7 +357,12 @@ namespace MeowCursor
         IEnumerable<int> Zoomies() { for (int i = rnd.Next(3, 6); i > 0; i--) { var p = Spot(4, 11); foreach (int q in Go(p[0], p[1], Rand(8, 11))) yield return q; } foreach (int q in Hold("idle", 1)) yield return q; }
         IEnumerable<int> Nap(double sec)
         {
-            foreach (int q in Turn(0, 1, 7)) yield return q; foreach (int q in To(2)) yield return q; foreach (int q in Hold("lie_loop", Rand(2, 5))) yield return q;
+            foreach (int q in (anims.ContainsKey("pokeball") ? Turn(0) : Turn(0, 1, 7))) yield return q;
+            if (!anims.ContainsKey("hero"))
+            {
+                foreach (int q in To(2)) yield return q;
+                foreach (int q in Hold("lie_loop", Rand(2, 5))) yield return q;
+            }
             foreach (int q in To(3)) yield return q; foreach (int q in Hold("sleep", sec)) yield return q; foreach (int q in To(0)) yield return q; if (Chance(.5)) foreach (int q in Once("stretch")) yield return q;
         }
         IEnumerable<int> Startle()

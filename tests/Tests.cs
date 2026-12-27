@@ -74,11 +74,18 @@ namespace MeowCursor
         {
             var cast = Body.LoadCast();
             string[] req = { "idle", "walk", "run", "sit", "sit_loop", "load", "lie", "lie_loop", "sleep_in", "sleep", "wake", "tap_l", "tap_r", "both", "roll", "dizzy", "purr", "stretch", "meow", "grab", "groom", "scratch", "yawn", "loaf", "stalk", "pounce", "leap", "tail", "belly", "startle", "sneeze", "stare" };
-            using (var studio = new Studio(cast["cat"]))
+            using (var studio = new Studio(cast[Settings.DefaultCharacter]))
             {
+                if (Settings.IsPublic)
+                {
+                    Check(typeof(Tests).Assembly.GetManifestResourceStream("cat3d.bin") == null, "public build omits cat3d.bin resource");
+                    Check(!cast.ContainsKey("cat"), "public cast never contains cat");
+                    Check(Settings.DefaultCharacter == "usagiGreen", "public default character is usagiGreen");
+                    Check(Array.IndexOf(CharacterInfo.DittoTargets, "cat") < 0, "public ditto cannot transform into cat");
+                }
                 foreach (var info in CharacterInfo.All)
                 {
-                    if (info.Id == "cat") continue;
+                    if (!info.Playable || info.Id == Settings.DefaultCharacter) continue;
                     var cb = cast[info.Id];
                     foreach (var n in req) Check(cb.Clips.ContainsKey(n), info.Id + " has " + n);
                     foreach (var a in cb.Clips.Values) for (int d = 0; d < 8; d++)
@@ -93,11 +100,110 @@ namespace MeowCursor
                         Check(solid > 1800, info.Id + " " + a.Name + " " + d + " shows character (" + solid + ")");
                         Check(edge == 0, info.Id + " " + a.Name + " " + d + " is not cut off (" + edge + ")");
                     }
+                    Check(cb.Clips.ContainsKey("slash") == (info.Id=="usagiGreen"), info.Id+" sword skin");
+                    if (info.Id=="pikachu")
+                    {
+                        foreach(var action in new[]{"pikadance","pokeball"}) {
+                            var pika=new Rig(7);
+                            pika.B.Use(cb.Clips);
+                            pika.Meet();
+                            pika.B.Ask(action);
+                            pika.Until(z=>z.B.Name==action,2);
+                            Check(pika.B.Name==action,"Pikachu performs "+action);
+                            pika.Wait(cb.Clips[action].Seconds+.25);
+                            Check(pika.B.Name!=action,"Pikachu exits "+action);
+                        }
+                    }
+                    if (info.Id=="momonga")
+                    {
+                        var idleActor=new Rig(5);
+                        idleActor.B.Use(cb.Clips);
+                        idleActor.Type(1800);
+                        Check(idleActor.Did.Contains("cry") && idleActor.Saw("cry"),"Momonga cries spontaneously");
+                        Check(!cb.Clips.ContainsKey("shout"),"Momonga has one startled pose");
+                        foreach (var action in new[]{"iyada","startle","please","cry"})
+                        {
+                            var actor=new Rig(7);
+                            actor.B.Use(cb.Clips);
+                            actor.Meet();
+                            actor.B.Ask(action);
+                            actor.Until(z=>z.B.Name==action,2);
+                            Check(actor.B.Name==action,"Momonga performs "+action);
+                            actor.Wait(cb.Clips[action].Seconds+.25);
+                            Check(actor.B.Name!=action,"Momonga exits "+action);
+                        }
+                    }
+                    if (info.Id=="shin")
+                    {
+                        foreach(int wheel in new[]{-120,120})
+                        {
+                            var rolling=new Rig(8);
+                            rolling.B.Use(cb.Clips);
+                            rolling.Meet();
+                            rolling.S.Wheel=wheel;
+                            rolling.Wait(.6);
+                            Check(rolling.B.Name=="roll","Shin finishes a somersault on a single wheel notch");
+                            rolling.Wait(.85);
+                            Check(rolling.B.Name!="roll","Shin returns to standing");
+                            for(int i=0;i<25;i++) {
+                                rolling.S.Wheel=wheel;
+                                rolling.Wait(.12);
+                                if(i>2) Check(rolling.B.Name=="roll","Continuous Shin roll");
+                            }
+                            Check(Math.Abs(rolling.B.T)>cb.Clips["roll"].Frames*2,"No phase reset");
+                            rolling.Wait(1.65);
+                            Check(rolling.B.Name!="roll" && rolling.B.Name!="tuck","Unfold after scroll");
+                            var repeat=new Rig(8);
+                            repeat.B.Use(cb.Clips);
+                            repeat.Meet();
+                            repeat.S.Wheel=wheel;
+                            repeat.Until(z=>z.B.Name=="roll",1);
+                            repeat.Until(z=>z.B.Name=="tuck",1.5);
+                            repeat.S.Wheel=wheel;
+                            repeat.Wait(.65);
+                            Check(repeat.B.Name=="roll" && Math.Abs(repeat.B.T)>1,"Scroll while unfolding");
+                            repeat.Wait(1.55);
+                            Check(repeat.B.Name!="roll","Second turn completes");
+                        }
+                        var nap=new Rig(4);
+                        nap.B.Use(cb.Clips);
+                        nap.Meet().Until(z=>z.Saw("sleep"),500);
+                        Check(nap.Saw("sleep") && !nap.Saw("lie_loop"),"Shin naps without an awake lying hold");
+                        foreach (var action in new[]{"hero","wave","victory","groove","hipdance"})
+                        {
+                            var actor=new Rig(4);
+                            actor.B.Use(cb.Clips);
+                            actor.Meet();
+                            actor.B.Ask(action);
+                            actor.Until(z=>z.B.Name==action,action=="hipdance"?2:.6);
+                            if(action=="hipdance") Check(actor.B.Dir==4 && Math.Abs(Motion.Wrap(actor.B.Angle+Math.PI))<.025,"Shin settles before dancing");
+                            Check(actor.B.Name==action,"Shin can perform "+action);
+                            actor.Wait(cb.Clips[action].Seconds+.15);
+                            Check(actor.B.Name!=action,"Shin recovers from "+action);
+                        }
+                    }
+                    if (info.Id=="usagiGreen")
+                    {
+                        var swing = new Rig();
+                        swing.B.Use(cb.Clips);
+                        swing.Meet();
+                        swing.S.LeftDown=true;
+                        swing.Tick();
+                        swing.Until(z=>z.B.Name=="slash",.3);
+                        Check(swing.B.Name=="slash","left click swings sword");
+                        swing.Wait(.2);
+                        double before = swing.B.T;
+                        swing.S.LeftDown=true;
+                        swing.Tick();
+                        Check(swing.B.Name=="slash" && swing.B.T>before,"double click preserves downstroke");
+                        swing.Wait(.55);
+                        Check(swing.B.Name!="slash","swing finishes");
+                    }
                     // 100 Hz smoothness check across 2 seeds (60 seconds each)
                     double hop = 0; string what = ""; var was = new float[cb.PoseSize]; int nb = cb.Bones.Length;
                     for (int seed = 0; seed < 2; seed++)
                     {
-                        var r = new Rig(seed + 10); var m = new Motion(cb); var q = new Random(seed + 10); double u = 88 / Body.Standing;
+                        var r = new Rig(seed + 10); r.B.Use(cb.Clips); var m = new Motion(cb); var q = new Random(seed + 10); double u = 88 / Body.Standing;
                         for (int i = 0; i < 100 * 60; i++)
                         {
                             if (i % 700 < 60) { r.S.X = Math.Max(0, Math.Min(1900, r.S.X + (seed % 2 == 0 ? 22 : -22) * (i / 700 % 2 == 0 ? 1 : -1))); r.S.Y = 500 + 200 * Math.Sin(i * .02); }
@@ -115,12 +221,14 @@ namespace MeowCursor
                     Console.WriteLine("  {0} smoothness at 100 pictures/s: max bone move {1:0.000} units ({2})", info.Id, hop, what);
                     Check(hop < .16, info.Id + " moves smoothly, " + hop + " " + what);
                 }
-                // Verify Ditto Transform renders cleanly across all 6 target characters (Cat, Chiikawa, Hachiware, Usagi, Nyaoha, Rowlet)
+                // Verify Ditto Transform renders cleanly across all playable target characters
+                int wantTargets = Settings.IsPublic ? 9 : 10;
+                Check(CharacterInfo.DittoTargets.Length == wantTargets, "ditto has all " + wantTargets + " transform targets (" + CharacterInfo.DittoTargets.Length + ")");
                 foreach (var tid in CharacterInfo.DittoTargets)
                 {
                     var tb = cast[tid]; var m = new Motion(tb); for (int i = 0; i < 20; i++) m.Preview(.05, "idle", 0, .2, 0);
                     var coat = CharacterInfo.Find(tid).FixedCoat ?? Coat.Presets[1];
-                    var pic = studio.Draw(m, coat, 120, 0, 0, true); int solid = 0, edge = 0;
+                    var pic = studio.Draw(m, coat, 120, 0, 0, true, true); int solid = 0, edge = 0;
                     for (int y = 0; y < pic.Height; y++) for (int x = 0; x < pic.Width; x++)
                     {
                         var bits = pic.GetPixel(x, y); if (bits.A == 255) solid++;
@@ -128,12 +236,25 @@ namespace MeowCursor
                     }
                     Check(solid > 2000 && edge == 0, "ditto transformed as " + tid + " draws cleanly (" + solid + ", edge " + edge + ")");
                 }
+                // Verify Shading OFF (low-lag mode) renders cleanly without artifacts or cutoff
+                foreach (var sid in new[] { Settings.DefaultCharacter, "usagiGreen", "pikachu", "shin", "ditto" })
+                {
+                    var sb = cast[sid]; var m = new Motion(sb); for (int i = 0; i < 20; i++) m.Preview(.05, "idle", 0, -.2, 0);
+                    var coat = CharacterInfo.Find(sid).FixedCoat ?? Coat.Presets[0];
+                    var pic = studio.Draw(m, coat, 110, 0, 0, false, false); int solid = 0, edge = 0;
+                    for (int y = 0; y < pic.Height; y++) for (int x = 0; x < pic.Width; x++)
+                    {
+                        var bits = pic.GetPixel(x, y); if (bits.A == 255) solid++;
+                        if (bits.A > 250 && (x == 0 || y == 0 || x == pic.Width - 1 || y == pic.Height - 1)) edge++;
+                    }
+                    Check(solid > 1800 && edge == 0, sid + " shading=false draws cleanly (" + solid + ", edge " + edge + ")");
+                }
             }
         }
         static void Sounds()
         {
             var v = new Voice(); var names = new List<string>(v.Names);
-            foreach (var n in new[] { "meow", "mew", "yawn", "sneeze", "purr", "usagi:meow", "usagi:mew", "usagi:yawn", "usagi:sneeze", "usagi:dance" }) Check(names.Contains(n), "voice has " + n);
+            foreach (var n in new[] { "meow", "mew", "yawn", "sneeze", "purr", "usagi:meow", "usagi:mew", "usagi:yawn", "usagi:sneeze", "usagi:dance", "momonga:iyada" }) Check(names.Contains(n), "voice has " + n);
             using (var r = new System.IO.BinaryReader(typeof(Tests).Assembly.GetManifestResourceStream("voice.bin")))
                 for (int n = r.ReadUInt16(); n > 0; n--)
                 {
@@ -154,7 +275,7 @@ namespace MeowCursor
         }
         static void Near()
         {
-            var r = new Rig(); r.Meet(); r.S.LeftDown = true; r.Wait(.1); Check(r.B.Name == "tap_l", "left click, is " + r.B.Name); r.Wait(1.6); r.Meet(); r.S.RightDown = true; r.Wait(.1); Check(r.B.Name == "tap_r", "right click, is " + r.B.Name);
+            var r = new Rig(); r.Meet(); r.S.LeftDown = true; r.Wait(.1); Check(r.B.Name == (body.Clips.ContainsKey("slash") ? "slash" : "tap_l"), "left click, is " + r.B.Name); r.Wait(1.6); r.Meet(); r.S.RightDown = true; r.Wait(.1); Check(r.B.Name == "tap_r", "right click, is " + r.B.Name);
             r.Wait(1.6); r.Meet(); r.S.MiddleDown = true; r.Wait(.1); Check(r.B.Name == "both", "middle click, is " + r.B.Name); r.Wait(1.6);
             r.Meet(); r.S.LeftHeld = true; r.Move(60, 0, .6); r.Move(-60, 0, .4); Check(r.Saw("grab"), "dragging near her grabs: " + string.Join(",", r.Seen)); r.S.LeftHeld = false;
             r = new Rig(); r.Meet(); r.S.Wheel = -120; r.Wait(.15); Check(r.B.Name == "roll", "scrolling rolls, is " + r.B.Name); r.Wait(1); Check(r.B.Name != "roll", "stops rolling");
@@ -172,7 +293,7 @@ namespace MeowCursor
         {
             var r = new Rig(5); r.S.X = 960; r.Type(1200); double min = 1200 / 60.0;                     // twenty minutes at the keyboard
             foreach (var n in new[] { "wander", "groom", "nap", "tail", "belly", "loaf", "yawn", "visit", "hunt", "stare", "scratch", "stretch" }) Check(r.Did.Contains(n), "of her own accord: " + n);
-            foreach (var n in body.Clips.Keys) if (n != "dizzy" && n != "roll" && n != "load" && n != "tap_l" && n != "tap_r" && n != "both" && n != "startle" && n != "sneeze" && n != "meow") Check(r.Saw(n), "uses " + n);
+            foreach (var n in body.Clips.Keys) if (n != "dizzy" && n != "roll" && n != "load" && n != "tap_l" && n != "tap_r" && n != "both" && n != "slash" && n != "startle" && n != "sneeze" && n != "meow") Check(r.Saw(n), "uses " + n);
             Check(!r.Did.Contains("chase"), "typing is not chasing"); Check(r.Inside, "stays on the screen"); Check(r.Toys.Count == 5, "all toys turn up: " + string.Join(",", r.Toys)); Check(r.Meows >= 3 && r.Meows <= min, "meows now and then: " + r.Meows + " in 20 min"); Check(r.Top < 15, "never jumps, " + r.Top);
             var a = new Rig(1); a.Type(120); var b = new Rig(2); b.Type(120); Check(string.Join(",", a.Seen) != string.Join(",", b.Seen), "no two days are the same");
             r = new Rig(3); r.Wait(160); int asleep = 0; for (int i = 0; i < 60 * 600; i++) { r.Tick(); if (r.B.Name == "sleep") asleep++; } Check(asleep > 60 * 600 * .5, "sleeps most of the time when nobody is there: " + asleep / 360 + "%");
@@ -203,12 +324,17 @@ namespace MeowCursor
         }
         static void Prefs()
         {
-            var s = new Settings { Toys = false, Sound = false, Volume = 15, Laser = false, Size = 120, Character = "ditto" };
-            s.DittoForms = new HashSet<string>(new[] { "cat", "rowlet", "usagi" });
+            var dark=Settings.Parse(new Settings{DarkLink=true, Character="usagiGreen"}.Serialize());
+            Check(dark.DarkLink && dark.ActiveCoat.Id=="darkLink" && dark.ActiveCoat.Eye==0xff243b,"Dark Link persists");
+            Check(dark.CoatFor("usagi").Id=="usagi" && !Settings.Parse("character=usagiGreen").DarkLink,"Link colours isolated");
+            var s = new Settings { Toys = false, Sound = false, Volume = 15, Laser = false, Shading = false, Size = 120, Character = "ditto" };
+            s.DittoForms = new HashSet<string>(new[] { "rowlet", "usagi", "pikachu", "shin" });
             s.Coat = Coat.Presets[4].Clone(); s.Coat.Eye = 0x123456; var b = Settings.Parse(s.Serialize());
-            Check(b.Serialize() == s.Serialize() && b.Character == "ditto" && b.DittoForms.Count == 3 && b.DittoForms.Contains("rowlet") && b.DittoForms.Contains("usagi") && !b.DittoForms.Contains("nyaoha"), "settings + dittoForms survive a round trip");
-            Check(Settings.Parse("follow=False\nsize=90").Size == 90 && Settings.Parse("follow=False\nsize=90").Character == "cat" && Settings.Parse("follow=False\nsize=90").DittoForms.Count == CharacterInfo.DittoTargets.Length, "version 1/2 settings still load with all ditto forms enabled");
-            Check(Settings.Parse("character=bogus").Character == "cat", "bad character is tamed"); Check(Settings.Parse("dittoForms=bogus,rowlet").DittoForms.Count == 1, "bad dittoForms are tamed"); Check(Settings.Parse("volume=900").Volume == 100, "bad volume is tamed"); Check(Settings.Parse("size=99999\nbase=zzz\n=\ngarbage\npattern=77").Size == Settings.MaxSize, "bad settings are tamed");
+            Check(b.Serialize() == s.Serialize() && !b.Shading && b.Character == "ditto" && b.DittoForms.Count == 4 && b.DittoForms.Contains("pikachu") && b.DittoForms.Contains("shin") && !b.DittoForms.Contains("nyaoha"), "settings + shading + dittoForms survive a round trip");
+            Check(Settings.Parse("follow=False\nsize=90").Shading && Settings.Parse("follow=False\nsize=90").Size == 90 && Settings.Parse("follow=False\nsize=90").Character == Settings.DefaultCharacter && Settings.Parse("follow=False\nsize=90").DittoForms.Count == CharacterInfo.DittoTargets.Length, "version 1/2 settings still load with shading on and all ditto forms enabled");
+            Check(Settings.Parse("character=bogus").Character == Settings.DefaultCharacter, "bad character is tamed");
+            if (Settings.IsPublic) Check(Settings.Parse("character=cat").Character == "usagiGreen", "public build redirects cat setting to usagiGreen");
+            Check(Settings.Parse("dittoForms=bogus,rowlet").DittoForms.Count == 1, "bad dittoForms are tamed"); Check(Settings.Parse("volume=900").Volume == 100, "bad volume is tamed"); Check(Settings.Parse("size=99999\nbase=zzz\n=\ngarbage\npattern=77").Size == Settings.MaxSize, "bad settings are tamed");
             foreach (var c in Coat.Presets) { double h, sv, v; MainWindow.ToHsv(c.Base, out h, out sv, out v); Check(h >= 0 && h < 1 && sv <= 1 && v <= 1, "hsv " + c.Id); }
         }
         static void Noise()

@@ -1,5 +1,8 @@
 dist/
+web/*.exe
+web/*.zip
 *.blend1
+*.log
 __pycache__/
 art/render/
-meow-cursor-mac/ 
+meow-cursor-mac/

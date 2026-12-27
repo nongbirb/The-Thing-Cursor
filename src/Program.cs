@@ -8,18 +8,18 @@ using System.Windows;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 
-[assembly: AssemblyTitle("Meow Cursor")]
-[assembly: AssemblyProduct("Meow Cursor")]
-[assembly: AssemblyDescription("A little cat with a mind of her own that chases your mouse pointer")]
-[assembly: AssemblyVersion("2.2.0.0")]
-[assembly: AssemblyFileVersion("2.2.0.0")]
+[assembly: AssemblyTitle("The Thing Cursor")]
+[assembly: AssemblyProduct("The Thing Cursor")]
+[assembly: AssemblyDescription("Little desktop companions with minds of their own that chase your mouse pointer")]
+[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyFileVersion("2.3.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace MeowCursor
 {
     static class Program
     {
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "MeowCursor";
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "TheThingCursor";
         static Settings settings; static Overlay overlay; static MainWindow window; static Forms.NotifyIcon tray; static Dictionary<string, Body> cast; static string path;
 
         [STAThread]
@@ -30,15 +30,15 @@ namespace MeowCursor
             if (args.Length == 1 && args[0] == "--restore-pointer") { Pointer.Restore(); return 0; }
 
             bool first; bool hidden = Array.IndexOf(args, "--tray") >= 0;
-            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MeowCursor.Show"))
-            using (var one = new Mutex(true, @"Local\MeowCursor.One", out first))
+            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\TheThingCursor.Show"))
+            using (var one = new Mutex(true, @"Local\TheThingCursor.One", out first))
             {
                 if (!first) { show.Set(); return 0; }                // already running: ask it to open its window
                 Pointer.Restore();                                   // in case an earlier run was cut short
                 path = Settings.DefaultPath; bool fresh = !File.Exists(path);
                 settings = Settings.Load(path); cast = Body.LoadCast();
-                try { new Studio(cast["cat"]).Dispose(); }
-                catch (NotSupportedException e) { MessageBox.Show(settings.L("แมวต้องใช้การ์ดจอที่รองรับ OpenGL 3.3 ลองอัปเดตไดรเวอร์การ์ดจอแล้วเปิดใหม่", "The cat needs a graphics card with OpenGL 3.3. Try updating the graphics driver.") + "\n\n" + e.Message, "Meow Cursor"); return 1; }
+                try { new Studio(cast[Settings.DefaultCharacter]).Dispose(); }
+                catch (NotSupportedException e) { MessageBox.Show(settings.L("โปรแกรมต้องใช้การ์ดจอที่รองรับ OpenGL 3.3 ลองอัปเดตไดรเวอร์การ์ดจอแล้วเปิดใหม่", "The Thing Cursor needs a graphics card with OpenGL 3.3. Try updating the graphics driver.") + "\n\n" + e.Message, "The Thing Cursor"); return 1; }
                 overlay = new Overlay(cast, settings);
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 AppDomain.CurrentDomain.UnhandledException += delegate { Pointer.Restore(); };
@@ -64,7 +64,7 @@ namespace MeowCursor
                 {
                     if (quitting) return;
                     e.Cancel = true; window.Window.Hide();
-                    if (!told) { told = true; tray.ShowBalloonTip(4000, "Meow Cursor", settings.L("แมวยังอยู่ คลิกไอคอนแมวข้างนาฬิกาเพื่อเปลี่ยนสีหรือปิด", "The cat is still here. Click its icon by the clock to change or quit."), Forms.ToolTipIcon.None); }
+                    if (!told) { told = true; tray.ShowBalloonTip(4000, "The Thing Cursor", settings.L("ตัวละครยังอยู่ คลิกไอคอนข้างนาฬิกาเพื่อตั้งค่าหรือปิด", "Your companion is still here. Click the icon by the clock to change or quit."), Forms.ToolTipIcon.None); }
                 };
             }
             window.Sync(); window.Window.Show(); if (window.Window.WindowState == WindowState.Minimized) window.Window.WindowState = WindowState.Normal; window.Window.Activate();
@@ -73,35 +73,85 @@ namespace MeowCursor
 
         static void Tray(Application app)
         {
-            using (var s = typeof(Program).Assembly.GetManifestResourceStream("app.ico")) tray = new Forms.NotifyIcon { Text = "Meow Cursor", Icon = new System.Drawing.Icon(s, Forms.SystemInformation.SmallIconSize), Visible = true };
+            using (var s = typeof(Program).Assembly.GetManifestResourceStream("app.ico")) tray = new Forms.NotifyIcon { Text = "The Thing Cursor", Icon = new System.Drawing.Icon(s, Forms.SystemInformation.SmallIconSize), Visible = true };
             var menu = new Forms.ContextMenuStrip(); tray.ContextMenuStrip = menu;
             tray.MouseClick += delegate(object o, Forms.MouseEventArgs e) { if (e.Button == Forms.MouseButtons.Left) Show(); };
             menu.Opening += delegate(object o, System.ComponentModel.CancelEventArgs e)
             {
                 e.Cancel = false; menu.Items.Clear();
                 Item(menu.Items, settings.L("ตั้งค่า…", "Settings…"), false, Show);
-                Item(menu.Items, settings.L("แสดงแมว", "Show the cat"), settings.Enabled, delegate { settings.Enabled = !settings.Enabled; });
+                Item(menu.Items, Settings.IsPublic ? settings.L("แสดงตัวละคร", "Show companion") : settings.L("แสดงแมว", "Show the cat"), settings.Enabled, delegate { settings.Enabled = !settings.Enabled; });
                 menu.Items.Add(new Forms.ToolStripSeparator());
                 var toys = new Forms.ToolStripMenuItem(settings.L("ให้ของเล่น", "Give her a toy")); menu.Items.Add(toys);
                 foreach (var t in MainWindow.ToyList) { var name = t[0]; Item(toys.DropDownItems, settings.L(t[1], t[2]), false, delegate { overlay.Ask(name); }); }
-                if (settings.Character == "usagi") Item(menu.Items, settings.L("เต้นอู้อูนานายะฮ่า!", "U-una-na dance!"), false, delegate { overlay.Ask("dance"); });
+                if (settings.Character=="pikachu")
+                {
+                    Item(menu.Items,settings.L("ปิก๊ะ ปิก๊ะ","Pika steps"),false,delegate { overlay.Ask("pikadance"); });
+                    Item(menu.Items,settings.L("เต้นโปเกบอล","Poké Ball dance"),false,delegate { overlay.Ask("pokeball"); });
+                }
+                if (settings.Character=="momonga")
+                {
+                    Item(menu.Items,settings.L("ส่ายก้น อิยะ ยาดะ ยาดะ","Iya yada yada"),false,delegate { overlay.Ask("iyada"); });
+                    Item(menu.Items,settings.L("ตกใจ","Startled"),false,delegate { overlay.Ask("startle"); });
+                    Item(menu.Items,settings.L("ร้องไห้","Cry"),false,delegate { overlay.Ask("cry"); });
+                    Item(menu.Items,settings.L("ชูสองนิ้ว","Peace signs"),false,delegate { overlay.Ask("please"); });
+                }
+                if (settings.Character=="usagiGreen")
+                    Item(menu.Items,settings.L("ดาร์กลิงก์","Dark Link"),settings.DarkLink,delegate { settings.DarkLink=!settings.DarkLink; });
+                if (settings.Character=="shin")
+                {
+                    Item(menu.Items,settings.L("โบกมือ","Wave"),false,delegate { overlay.Ask("wave"); });
+                    Item(menu.Items,settings.L("ชูสองนิ้ว","Double peace"),false,delegate { overlay.Ask("victory"); });
+                    Item(menu.Items,settings.L("ท่าฮีโร่","Hero pose"),false,delegate { overlay.Ask("hero"); });
+                    Item(menu.Items,settings.L("เต้นส่ายก้น","Hip dance"),false,delegate { overlay.Ask("hipdance"); });
+                    Item(menu.Items,settings.L("เต้นโยก","Side step"),false,delegate { overlay.Ask("groove"); });
+                }
+                if (settings.Character.StartsWith("usagi")) Item(menu.Items, settings.L("เต้นอู้อูนานายะฮ่า!", "U-una-na dance!"), false, delegate { overlay.Ask("dance"); });
                 if (settings.Character == "ditto")
                 {
                     Item(menu.Items, settings.L("แปลงร่างเลย!", "Transform now!"), false, delegate { overlay.Ask("transform"); });
                     Item(menu.Items, settings.L("กลับเป็นเมตามอน", "Back to Ditto"), false, delegate { overlay.Ask("revert"); });
                 }
-                Item(menu.Items, settings.L("เปิดเสียงแมว", "Sound"), settings.Sound, delegate { settings.Sound = !settings.Sound; });
+                Item(menu.Items, settings.L("เปิดเสียง", "Sound"), settings.Sound, delegate { settings.Sound = !settings.Sound; });
+                Item(menu.Items, settings.L("แสงและเงา (ปิดถ้าเครื่องกระตุก)", "Shading (off if PC lags)"), settings.Shading, delegate { settings.Shading = !settings.Shading; });
                 menu.Items.Add(new Forms.ToolStripSeparator());
                 Item(menu.Items, settings.L("จุดเลเซอร์แดง", "Red laser dot"), settings.Laser, delegate { settings.Laser = true; });
                 Item(menu.Items, settings.L("เมาส์ปกติ", "Normal arrow"), !settings.Laser, delegate { settings.Laser = false; });
                 menu.Items.Add(new Forms.ToolStripSeparator());
                 var chars = new Forms.ToolStripMenuItem(settings.L("เลือกตัวละคร", "Pick a character")); menu.Items.Add(chars);
-                foreach (var ch in CharacterInfo.All) { var cid = ch.Id; Item(chars.DropDownItems, settings.L(ch.Th, ch.En), cid == settings.Character, delegate { settings.Character = cid; }); }
-                var coats = new Forms.ToolStripMenuItem(settings.L("เลือกแมว", "Pick a cat")); menu.Items.Add(coats);
-                foreach (var c in Coat.Presets) { var coat = c; Item(coats.DropDownItems, settings.L(c.Th, c.En), settings.IsCat && c.Id == settings.Coat.Id, delegate { settings.Character = "cat"; settings.Coat = coat.Clone(); }); }
+                foreach (var ch in CharacterInfo.All)
+                {
+                    var cid = ch.Id;
+                    if (!ch.Playable)
+                    {
+                        var orig = new Forms.ToolStripMenuItem("Cat (Original — catcursor.space ↗)");
+                        orig.Click += delegate { OpenUrl(Settings.OriginalUrl); };
+                        chars.DropDownItems.Add(orig);
+                    }
+                    else Item(chars.DropDownItems, settings.L(ch.Th, ch.En), cid == settings.Character, delegate { settings.Character = cid; });
+                }
+                if (!Settings.IsPublic)
+                {
+                    var coats = new Forms.ToolStripMenuItem(settings.L("เลือกแมว", "Pick a cat")); menu.Items.Add(coats);
+                    foreach (var c in Coat.Presets) { var coat = c; Item(coats.DropDownItems, settings.L(c.Th, c.En), settings.IsCat && c.Id == settings.Coat.Id, delegate { settings.Character = "cat"; settings.Coat = coat.Clone(); }); }
+                }
+                else
+                {
+                    var sup = new Forms.ToolStripMenuItem("Support Original Cat Cursor (catcursor.space ↗)");
+                    sup.Click += delegate { OpenUrl(Settings.OriginalUrl); };
+                    menu.Items.Add(sup);
+                }
+                var coffee = new Forms.ToolStripMenuItem("☕ Buy me a coffee (Ko-fi ↗)");
+                coffee.Click += delegate { OpenUrl(Settings.CoffeeUrl); };
+                menu.Items.Add(coffee);
                 menu.Items.Add(new Forms.ToolStripSeparator());
                 Item(menu.Items, settings.L("ปิดโปรแกรม", "Quit"), false, delegate { quitting = true; app.Shutdown(); });
             };
+        }
+        public static void OpenUrl(string url)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch { }
         }
         static void Item(Forms.ToolStripItemCollection to, string text, bool check, Action act)
         {

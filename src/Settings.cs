@@ -45,6 +45,8 @@ namespace MeowCursor
         public CharacterInfo(string id, string th, string en, string res, bool inkRim, Coat fixedCoat, string runTh, string runEn)
         { Id = id; Th = th; En = en; Resource = res; InkRim = inkRim; FixedCoat = fixedCoat; RunTh = runTh; RunEn = runEn; }
 
+        public bool Playable { get { return !(Settings.IsPublic && Id == "cat"); } }
+
         public static readonly CharacterInfo[] All =
         {
             new CharacterInfo("cat", "แมว", "Cat", "cat3d.bin", false, null,
@@ -57,6 +59,9 @@ namespace MeowCursor
                 new Coat("hachiware", "ฮาจิวาเระ", "Hachiware", Pattern.Calico, 0xFFFDF9, 0x86B1C8, 0x372218, 0x372218, false),
                 "วิ่งกระฉับกระเฉงแกว่งแขนและหางฟ้า พร้อมตาเป็นประกายและรอยยิ้มสดใส",
                 "Eager rhythmic trot with pumping arms, wagging blue tail, and sparkle/happy faces"),
+            new CharacterInfo("usagiGreen", "อุซางิ • ลิงก์", "Usagi • Link", "usagiGreen3d.bin", true,
+                new Coat("usagiGreen", "ลิงก์", "Link", Pattern.Calico, 0xF9F1BE, 0xF9C6CE, 0x372218, 0x372218, false),
+                "สกินชุดเขียวพร้อมหมวก ดาบ และโล่ เลือกอุซางิเพื่อกลับชุดเดิม", "Green tunic, cap, sword and shield. Select Usagi to switch back."),
             new CharacterInfo("usagi", "อุซางิ", "Usagi", "usagi3d.bin", true,
                 new Coat("usagi", "อุซางิ", "Usagi", Pattern.Calico, 0xF9F1BE, 0xF9C6CE, 0x372218, 0x372218, false),
                 "กระโดดพุ่งสุดป่วน กางแขนไปข้างหลัง หูกระต่ายปลิวลม พร้อมสีหน้าอุซางิครบ 5 แบบ",
@@ -69,46 +74,81 @@ namespace MeowCursor
                 new Coat("rowlet", "โมคุโร่", "Rowlet", Pattern.Solid, 0xEBC8A6, 0x25AC79, 0xE47C41, 0x2E2522, false),
                 "นกฮูกกลมเดินเตาะแตะ กางปีกเขียวมรกตบินไล่เมาส์ หมุนหัว 180 องศา และงีบสังเคราะห์แสง",
                 "Round owl orb that waddles, spreads emerald wings to fly, swivels its head 180°, and naps"),
+            new CharacterInfo("pikachu", "พิคาชู", "Pikachu", "pikachu3d.bin", true,
+                new Coat("pikachu","พิคาชู","Pikachu",Pattern.Solid,0xFFEA49,0x7D4221,0xDC163B,0x171216,false),
+                "ยกเท้าสลับ หรือเท้าเอวหมุนตัวพร้อมโปเกบอลเด้งบนหัว",
+                "Quick steps or a hip sway with a bouncing Poké Ball."),
+            new CharacterInfo("momonga", "โมมองกะ", "Momonga", "momonga3d.bin", true,
+                new Coat("momonga","โมมองกะ","Momonga",Pattern.Solid,0xFFFFFF,0xB4DDFA,0xFFC2D0,0x382127,false),
+                "หางฟูเด้งตามจังหวะก้าว เลือกส่ายก้น ตกใจ ชูสองนิ้ว หรือร้องไห้ที่เมนูข้างนาฬิกา",
+                "A bouncing tail. Choose the wiggle, startled pose, peace signs or crying from the tray."),
+            new CharacterInfo("shin", "ชินจัง", "Shin-chan", "shin3d.bin", true,
+                new Coat("shin", "ชินจัง", "Shin-chan", Pattern.Solid, 0xF5B88A, 0xD62835, 0xFFDA60, 0x211B23, false),
+                "เดินโยกไหล่ วิ่งยกเข่า คลิกซ้ายเพื่อโบกมือ หรือเลือกท่าโพสในหน้าท่าทาง",
+                "Bouncy steps and high knees. Left click nearby to wave, or choose a pose."),
             new CharacterInfo("ditto", "เมตามอน", "Ditto", "ditto3d.bin", true,
                 new Coat("ditto", "เมตามอน", "Ditto", Pattern.Solid, 0xB68EE4, 0x986FD0, 0xF18377, 0x342118, false),
                 "เยลลี่ม่วงเด้งดึ๋งสไตล์ Pokopia แปลงร่างเป็นตัวละครอื่นที่ติ๊กเลือกไว้ได้ แต่ยังเป็นหน้าเมตามอน •‿•",
                 "Squishy Pokopia jelly that transforms into any checked character while keeping Ditto's •‿• face"),
         };
 
-        public static readonly string[] DittoTargets = { "cat", "chiikawa", "hachiware", "usagi", "nyaoha", "rowlet" };
+#if PUBLIC_RELEASE
+        public static readonly string[] DittoTargets = { "chiikawa", "hachiware", "usagi", "usagiGreen", "nyaoha", "rowlet", "pikachu", "momonga", "shin" };
+#else
+        public static readonly string[] DittoTargets = { "cat", "chiikawa", "hachiware", "usagi", "usagiGreen", "nyaoha", "rowlet", "pikachu", "momonga", "shin" };
+#endif
 
         public static CharacterInfo Find(string id)
         {
             for (int i = 0; i < All.Length; i++) if (All[i].Id == id) return All[i];
-            return All[0];
+            return FindPlayable(Settings.DefaultCharacter);
+        }
+        public static CharacterInfo FindPlayable(string id)
+        {
+            for (int i = 0; i < All.Length; i++) if (All[i].Id == id && All[i].Playable) return All[i];
+            for (int i = 0; i < All.Length; i++) if (All[i].Id == Settings.DefaultCharacter && All[i].Playable) return All[i];
+            return All[1];
         }
     }
 
     sealed class Settings
     {
-        public bool Enabled = true, Toys = true, Sound = true, Laser = true, HideFullscreen = true, Thai = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "th";
+#if PUBLIC_RELEASE
+        public static readonly bool IsPublic = true;
+        public const string DefaultCharacter = "usagiGreen";
+#else
+        public static readonly bool IsPublic = false;
+        public const string DefaultCharacter = "cat";
+#endif
+        public const string OriginalUrl = "https://www.catcursor.space/";
+        public const string AuthorXUrl = "https://x.com/0xbobaa";
+        public const string CoffeeUrl = "https://ko-fi.com/boba5000";
+
+        public bool DarkLink;
+        static readonly Coat Shadow = new Coat("darkLink","ดาร์กลิงก์","Dark Link",Pattern.Calico,0x4B5458,0x41494D,0x121418,0xFF243B,false);
+        public bool Enabled = true, Toys = true, Sound = true, Laser = true, HideFullscreen = true, Shading = true, Thai = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "th";
         public int Volume = 50;                       // of her voice, 0-100
         public int Size = 88;                         // height of a standing cat in px at 100% scaling
-        public string Character = "cat";
+        public string Character = DefaultCharacter;
         public HashSet<string> DittoForms = new HashSet<string>(CharacterInfo.DittoTargets);
         public Coat Coat = Coat.Presets[0].Clone();
 
         public const int MinSize = 48, MaxSize = 200;
         public bool IsCat { get { return Character == "cat"; } }
         public Coat ActiveCoat { get { return CoatFor(Character); } }
-        public Coat CoatFor(string id) { var info = CharacterInfo.Find(id); return info.FixedCoat ?? Coat; }
+        public Coat CoatFor(string id) { if (DarkLink && id=="usagiGreen") return Shadow; var info = CharacterInfo.Find(id); return info.FixedCoat ?? Coat; }
         public Settings Clone() { var s = (Settings)MemberwiseClone(); s.Coat = Coat.Clone(); s.DittoForms = new HashSet<string>(DittoForms); return s; }
         public string L(string th, string en) { return Thai ? th : en; }
 
         public static string DefaultPath
-        { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MeowCursor", "settings.ini"); } }
+        { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TheThingCursor", "settings.ini"); } }
 
         public string Serialize()
         {
             var df = new List<string>();
             foreach (var id in CharacterInfo.DittoTargets) if (DittoForms.Contains(id)) df.Add(id);
             return string.Join("\r\n", new[] {
-                "enabled=" + Enabled, "toys=" + Toys, "sound=" + Sound, "volume=" + Volume, "laser=" + Laser, "hideFullscreen=" + HideFullscreen, "thai=" + Thai, "size=" + Size,
+                "darkLink=" + DarkLink, "enabled=" + Enabled, "toys=" + Toys, "sound=" + Sound, "volume=" + Volume, "laser=" + Laser, "hideFullscreen=" + HideFullscreen, "shading=" + Shading, "thai=" + Thai, "size=" + Size,
                 "character=" + Character, "dittoForms=" + string.Join(",", df.ToArray()),
                 "coat=" + Coat.Id, "pattern=" + Coat.Pattern, "base=" + Coat.Base.ToString("X6"), "mark=" + Coat.Mark.ToString("X6"),
                 "mark2=" + Coat.Mark2.ToString("X6"), "eye=" + Coat.Eye.ToString("X6"), "white=" + Coat.White });
@@ -124,12 +164,12 @@ namespace MeowCursor
                 int i = line.IndexOf('=');
                 if (i > 0) d[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
             }
-            Bool(d, "enabled", ref s.Enabled); Bool(d, "toys", ref s.Toys); Bool(d, "sound", ref s.Sound); Bool(d, "laser", ref s.Laser);
-            Bool(d, "hideFullscreen", ref s.HideFullscreen); Bool(d, "thai", ref s.Thai); Bool(d, "white", ref s.Coat.White);
+            Bool(d, "darkLink", ref s.DarkLink); Bool(d, "enabled", ref s.Enabled); Bool(d, "toys", ref s.Toys); Bool(d, "sound", ref s.Sound); Bool(d, "laser", ref s.Laser);
+            Bool(d, "hideFullscreen", ref s.HideFullscreen); Bool(d, "shading", ref s.Shading); Bool(d, "thai", ref s.Thai); Bool(d, "white", ref s.Coat.White);
             string v; int n; Pattern p;
             if (d.TryGetValue("size", out v) && int.TryParse(v, out n)) s.Size = Math.Max(MinSize, Math.Min(MaxSize, n));
             if (d.TryGetValue("volume", out v) && int.TryParse(v, out n)) s.Volume = Math.Max(0, Math.Min(100, n));
-            if (d.TryGetValue("character", out v)) s.Character = CharacterInfo.Find(v).Id;
+            if (d.TryGetValue("character", out v)) s.Character = CharacterInfo.FindPlayable(v).Id;
             if (d.TryGetValue("dittoForms", out v))
             {
                 s.DittoForms.Clear();
@@ -154,7 +194,21 @@ namespace MeowCursor
 
         public static Settings Load(string path)
         {
-            try { return File.Exists(path) ? Parse(File.ReadAllText(path)) : new Settings(); }
+            try
+            {
+                if (File.Exists(path)) return Parse(File.ReadAllText(path));
+                // Seamless migration if upgrading from earlier MeowCursor / MeowCursorGreen settings
+                if (path == DefaultPath)
+                {
+                    var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                    foreach (var old in new[] { "MeowCursorGreen", "MeowCursor" })
+                    {
+                        var p = Path.Combine(appData, old, "settings.ini");
+                        if (File.Exists(p)) return Parse(File.ReadAllText(p));
+                    }
+                }
+                return new Settings();
+            }
             catch (IOException) { return new Settings(); }
             catch (UnauthorizedAccessException) { return new Settings(); }
         }

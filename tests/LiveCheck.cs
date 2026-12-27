@@ -47,17 +47,80 @@ namespace MeowCursor
             return n;
         }
         static bool Over(Point p) { return GetAncestor(WindowFromPoint(new POINT(p.X, p.Y)), 2) == pad.Handle; }
-        static Process Launch(bool laser) { var s = new Settings { Toys = false, Sound = false, Laser = laser, HideFullscreen = false }; s.Save(Settings.DefaultPath); return Process.Start(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MeowCursor.exe"), "--tray"); }
-        static RECT Cat() { RECT r; Native.GetWindowRect(FindWindow("MeowCursorCat", "Meow Cursor cat"), out r); return r; }
+        static Process Launch(bool laser) { var s = new Settings { Toys = false, Sound = false, Laser = laser, HideFullscreen = false }; s.Save(Settings.DefaultPath); return Process.Start(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TheThingCursor.exe"), "--tray"); }
+        static RECT Cat() { RECT r; Native.GetWindowRect(FindWindow("MeowCursorCat", "The Thing Cursor"), out r); return r; }
+
+        static int CharacterDesktop(string output, bool slash, bool shin)
+        {
+            Directory.CreateDirectory(output);
+            var screen = Forms.Screen.PrimaryScreen.WorkingArea;
+            if (screen.Width < 970 || screen.Height < 500) return 2;
+            var cast = Body.LoadCast();
+            var overlay = new Overlay(cast, new Settings { Character=shin ? "shin" : "usagiGreen", Size=174, Laser=false, Sound=false, Toys=false, HideFullscreen=false });
+
+            area = new Rectangle(screen.X+(screen.Width-960)/2,screen.Y+(screen.Height-480)/2,960,480);
+            pad = new Forms.Form { FormBorderStyle=Forms.FormBorderStyle.None, StartPosition=Forms.FormStartPosition.Manual,
+                Bounds=area, TopMost=true, BackColor=Color.FromArgb(202,222,219), ShowInTaskbar=false };
+            var target = new Point(area.Left+170,area.Top+305);
+            overlay.ProbeTarget = delegate { lock(pad) return new POINT(target.X,target.Y); };
+            var shots=new List<Bitmap>();
+            try
+            {
+                pad.Show(); pad.Activate(); Pump(120);
+
+                overlay.Start(); Pump(900);
+                var watch=Stopwatch.StartNew();
+                for (int i=0;i<150;i++)
+                {
+                    while(watch.ElapsedMilliseconds < i*40) Pump(2);
+
+                    if(!Over(new Point(area.Left+10,area.Top+10))) return 4;
+                    int x=i<65 ? 170+i*8 : i<84 ? 690+(i-65)*7 : i<100 ? 823-(i-84)*43 : i<120 ? 135+(i-100)*34 : 815-(i-120)*18;
+                    int y=305+(int)(45*Math.Sin(i*.08));
+                    if(shin && i>=97)
+                    {
+                        x=668; y=372;
+                        if(i==99) overlay.Ask("victory");
+                    }
+                    if(slash)
+                    {
+                        x=i<50 ? 460 : i<100 ? 655 : 342;
+                        y=389;
+                        if(i%50==22) Interlocked.Exchange(ref overlay.ProbeClick,1);
+                    }
+                    lock(pad) target=new Point(area.Left+x,area.Top+y);
+                    for(int v=12;v<480;v+=36) for(int u=12;u<960;u+=36)
+                        if(!Over(new Point(area.Left+u,area.Top+v))) return 4;
+                    var shot=new Bitmap(960,480);
+                    shots.Add(shot);
+                    using(var g=Graphics.FromImage(shot))
+                    {
+                        g.CopyFromScreen(area.Location,Point.Empty,area.Size);
+                        g.FillEllipse(Brushes.Coral,x-5,y-5,10,10);
+                        if(slash && i%50>=22 && i%50<28) g.DrawEllipse(Pens.Coral,x-12,y-12,24,24);
+                    }
+                    if(i%10==0) Console.WriteLine("{0} {1} x={2:F0} y={3:F0}",i,overlay.Brain.Name,overlay.Brain.X-area.Left,overlay.Brain.Y-area.Top);
+                }
+                Console.WriteLine("elapsed={0} ms, pictures={1}, error={2}",watch.ElapsedMilliseconds,overlay.Pictures,overlay.Error);
+            }
+            finally
+            {
+                overlay.Stop(); pad.Close();
+
+            }
+            for(int i=0;i<shots.Count;i++) using(shots[i]) shots[i].Save(Path.Combine(output,"d"+i.ToString("D3")+".png"),ImageFormat.Png);
+            return 0;
+        }
 
         [STAThread]
         static int Main(string[] a)
         {
+            if (a[0] == "green" || a[0] == "shin") return CharacterDesktop(a[1],a.Length>2 && a[2]=="slash",a[0]=="shin");
             if (a[0] == "windows") return Windows();
             dir = a[0]; Directory.CreateDirectory(dir); string keep = File.Exists(Settings.DefaultPath) ? File.ReadAllText(Settings.DefaultPath) : null; var home = Forms.Cursor.Position; Process app = null;
-            if (Process.GetProcessesByName("MeowCursor").Length > 0) { Console.WriteLine("Close Meow Cursor first."); return 2; }
+            if (Process.GetProcessesByName("TheThingCursor").Length > 0) { Console.WriteLine("Close The Thing Cursor first."); return 2; }
             var scr = Forms.Screen.PrimaryScreen.WorkingArea; area = new Rectangle(scr.X + scr.Width / 2 - 450, scr.Y + scr.Height / 2 - 260, 900, 520);
-            pad = new Forms.Form { Text = "Meow Cursor test pad", FormBorderStyle = Forms.FormBorderStyle.None, StartPosition = Forms.FormStartPosition.Manual, Bounds = area, TopMost = true, BackColor = Color.FromArgb(217, 226, 220), ShowInTaskbar = false };
+            pad = new Forms.Form { Text = "The Thing Cursor test pad", FormBorderStyle = Forms.FormBorderStyle.None, StartPosition = Forms.FormStartPosition.Manual, Bounds = area, TopMost = true, BackColor = Color.FromArgb(217, 226, 220), ShowInTaskbar = false };
             pad.MouseDown += delegate { clicks++; }; pad.MouseWheel += delegate { wheels++; };
             try
             {
