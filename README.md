@@ -22,7 +22,8 @@ A fan-made 3D sticker desktop buddy app for **Windows 10 & 11** + a real-time **
 | **Momonga** | Fluffy 6-bone tail, `iya yada yada` wiggle + voice, startled, peace signs & cry |
 | **Shin-chan** | Continuous scroll-wheel somersaults, Hip Dance, hero pose & wave |
 | **Ditto (Metamon)** | Pokopia jelly that transforms into any checked buddy while keeping Ditto's `• ‿ •` face |
-| **Cat** *(Private build only)* | 10 coat presets + custom fur/pattern/eye colour mixer. Excluded from Public build (`cat3d.bin` not bundled); clicking the Cat tile opens a tribute card linking to [catcursor.space](https://www.catcursor.space/). |
+
+> **Looking for the classic Cat?** The original Cat is intentionally excluded from this repository and build. Clicking the **Cat (Original ↗)** tile redirects to [catcursor.space](https://www.catcursor.space/) so you can support **Bitan Paul** ([@bitan_builds](https://x.com/bitan_builds)).
 
 ---
 
@@ -42,16 +43,11 @@ A fan-made 3D sticker desktop buddy app for **Windows 10 & 11** + a real-time **
 Pure C# 5 on **.NET Framework 4.8** — compiles directly with Windows' built-in `csc.exe` (zero SDKs or NuGet packages required):
 
 ```powershell
-# Private build (all 11 characters including Cat) -> dist\TheThingCursor.exe
+# Build TheThingCursor.exe (10 buddies, Cat excluded -> Cat tile links to catcursor.space)
 .\build.ps1
 
-# Public fan-made build (no cat3d.bin; defaults to Usagi • Link; Cat tile links to catcursor.space)
-# -> dist\public\TheThingCursor.exe
-.\build.ps1 -Public
-
-# Run automated test suite (behaviour, 100 Hz smoothness, all characters, Ditto transforms, Shading)
+# Run automated test suite (behaviour, 100 Hz smoothness, all 10 buddies, Ditto transforms, Shading)
 .\build.ps1 -Test
-.\build.ps1 -Public -Test
 
 # Build helper tools (Tools.exe, LiveCheck.exe)
 .\build.ps1 -Tools
