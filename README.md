@@ -1,94 +1,95 @@
 # The Thing Cursor
 
-แอปตัวละคร 3D สไตล์สติกเกอร์สำหรับ Windows 10 และ 11 — วิ่งไล่ตามเมาส์ เล่นของเล่น ส่งเสียง และใช้ชีวิตบนหน้าจอได้อย่างลื่นไหลตามรีเฟรชเรตของจอ
+A fan-made 3D sticker desktop buddy app for **Windows 10 & 11** + a real-time **WebGL2** interactive web playground.
 
-เปิด `dist/TheThingCursor.exe` ได้ทันทีโดยไม่ต้องติดตั้งอะไรเพิ่มเติม (ไฟล์เดียวรวมโมเดลและเสียงทั้งหมดไว้แล้ว)
+- **Live Web Playground & Download:** [thethingcursor.pages.dev](https://thethingcursor.pages.dev)
+- **Inspired by the Original:** [Cat Cursor](https://www.catcursor.space/) by **Bitan Paul** ([@bitan_builds](https://x.com/bitan_builds)) — the public build and website intentionally exclude the classic Cat so you can support the original creator (+ 25+ adorable animals across Windows, Mac & Linux).
+- **Author:** Made with ♥ by [@0xbobaa](https://x.com/0xbobaa) · [Ko-fi](https://ko-fi.com/boba5000)
 
 ---
 
-## ตัวละครทั้งหมด (11 ตัว)
+## Characters
 
-| ตัวละคร | จุดเด่นและท่าพิเศษ |
+| Character | Highlights |
 | --- | --- |
-| **Cat (แมว)** | วิ่งสี่ขาสุดพริ้ว เลือกลายขนได้ 10 แบบ หรือผสมสีขน ลาย และตาเองได้ |
-| **Chiikawa (ชิอิคาวะ)** | วิ่งเตาะแตะ โบกแขน พร้อมสีหน้าร้องไห้ / ตกใจ / ยิ้ม |
-| **Hachiware (ฮาจิวาเระ)** | วิ่งกระฉับกระเฉง แกว่งหางฟ้า ตาเป็นประกาย |
-| **Usagi • Link (อุซางิ • ลิงก์)** | ถือดาบมาสเตอร์ซอร์ดและโล่ คลิกซ้ายเพื่อฟันดาบ และมีสวิตช์สลับเป็น **Dark Link (ตาแดง)** |
-| **Usagi (อุซางิ)** | วิ่งกางแขน `Yaha!` พร้อมท่าเต้น `u-una-na-ya-ha` และเสียงพากย์เฉพาะตัว |
-| **Nyaoha (เนียวฮะ)** | แมวใบไม้สีเขียวแผงคอใบไม้พริ้ว พร้อมตาสีชมพูเงา |
-| **Rowlet (โมคุโร)** | นกฮูกทรงกลม กางปีกมรกตตอนบิน และหมุนคอได้ 180° |
-| **Pikachu (พิคาชู)** | ท่าพิเศษ **ปิก๊ะ ปิก๊ะ (Pika Dance)** และ **เต้นโปเกบอล (Poké Ball Dance)** |
-| **Momonga (โมมองกะ)** | ท่าพิเศษ **ส่ายก้น อิยะ ยาดะ ยาดะ** พร้อมเสียง, ตกใจ, ชูสองนิ้ว และร้องไห้ |
-| **Shin-chan (ชินจัง)** | เลื่อนล้อเมาส์เพื่อกลิ้งต่อเนื่อง ท่าพิเศษ **เต้นส่ายก้น (Hip Dance)**, ฮีโร่, โบกมือ, ชูสองนิ้ว |
-| **Ditto / Metamon (เมตามอน)** | เยลลี่สไตล์ Pokopia ที่สามารถ **แปลงร่างเป็นตัวละครอื่นได้ครบทั้ง 10 ตัว** โดยคงหน้า `• ‿ •` ของเมตามอนไว้เสมอ (เลือกติ๊กได้ในหน้าตั้งค่าว่าให้แปลงเป็นตัวไหนบ้าง) |
+| **Usagi • Link** *(Default in Public)* | Master Sword & Hylian Shield, left-click sword slash, one-click **Dark Link** (red eyes) alternate skin |
+| **Chiikawa** | Timid waddle with flailing arms & classic panic/crying faces |
+| **Hachiware** | Energetic trot, wagging blue tail & sparkle eyes |
+| **Usagi** | Springy bunny bound, streaming ears, `u-una-na-ya-ha` idle dance + real voice |
+| **Nyaoha** | Agile 4-legged grass kitten with 360° draped leaf capelet & glossy pink eyes |
+| **Rowlet** | Round owl orb, unfolding emerald wings in flight & 180° head swivel |
+| **Pikachu** | Pika steps & bouncing Poké Ball dance |
+| **Momonga** | Fluffy 6-bone tail, `iya yada yada` wiggle + voice, startled, peace signs & cry |
+| **Shin-chan** | Continuous scroll-wheel somersaults, Hip Dance, hero pose & wave |
+| **Ditto (Metamon)** | Pokopia jelly that transforms into any checked buddy while keeping Ditto's `• ‿ •` face |
+| **Cat** *(Private build only)* | 10 coat presets + custom fur/pattern/eye colour mixer. Excluded from Public build (`cat3d.bin` not bundled); clicking the Cat tile opens a tribute card linking to [catcursor.space](https://www.catcursor.space/). |
 
 ---
 
-## ฟีเจอร์หลัก
+## Key Features
 
-- **ลื่นไหลตามรีเฟรชเรตจอ:** วาดสดด้วย OpenGL 3.3 ทุกเฟรม หันได้ทุกมุมและเปลี่ยนท่าแบบไร้รอยต่อ
-- **โหมดกันแลค — แสงและเงา (Shading):** เปิดเป็นค่าเริ่มต้น (`ON`) ให้แสงเงาและเงาพื้นแบบนุ่ม สำหรับเครื่องที่กระตุกสามารถปิด **Shading / แสงและเงา** ได้ทั้งจากหน้า **การใช้งาน (Behaviour)** หรือคลิกขวาที่ไอคอนข้างนาฬิกา เพื่อตัด pass เงาและลดภาระการ์ดจอลงอย่างมากโดยยังคงเส้นขอบสติกเกอร์คมชัดและความลื่นไหลเท่าเดิม
-- **ของเล่น:** ไหมพรม (หยิบแล้วโยนได้), หนูไขลาน, ผีเสื้อ, กล่องกระดาษ และเบาะนอน
-- **เสียง:** ปรับความดังหรือปิดได้ และเงียบอัตโนมัติเมื่อเปิดเกมหรือวิดีโอเต็มจอ
-- **จุดชี้เมาส์:** เลือกใช้จุดเลเซอร์แดง หรือเคอร์เซอร์ปกติของ Windows
-- **คีย์ลัด:** กด **Ctrl+Alt+M** เพื่อซ่อนหรือเรียกตัวละครกลับมาได้ทุกเมื่อ
-- **ความเป็นส่วนตัว:** โปรแกรมรู้เพียงว่ามีการกดคีย์บอร์ด ไม่เก็บหรือบันทึกว่ากดปุ่มอะไร และไม่เชื่อมต่ออินเทอร์เน็ต
-
-| คุณทำ | ตัวละครทำ |
-| --- | --- |
-| เลื่อนเมาส์ | วิ่งไล่ตาม บางครั้งขอทำธุระให้เสร็จก่อน |
-| หยุดเมาส์ หรือพิมพ์งาน | เดินเล่นทั่วจอ หาว งีบ เล่นของเล่น หรือสุ่มทำท่าพิเศษ |
-| คลิกซ้าย / ขวา / ปุ่มกลางใกล้ตัวละคร | แตะซ้าย (หรือฟันดาบสำหรับ Usagi • Link) / แตะขวา / ตบสองมือ |
-| ลากเมาส์ใกล้ตัวละคร | ตะครุบ |
-| หมุนล้อเมาส์ใกล้ตัวละคร | กลิ้ง (ชินจังกลิ้งต่อเนื่องได้ตามแรงหมุนล้อ) |
-| ปรับเสียงเครื่อง | ส่งเสียงร้อง |
-| ส่ายเมาส์เบาๆ / เขย่าแรงๆ | คราง / หมุนจนมึน |
-| ไม่อยู่หน้าเครื่องนานๆ | หลับ |
-
-![แมวทั้งสิบสี](docs/coats.png)
-
-![หน้าต่างตั้งค่า](docs/settings.png)
+- **Full Monitor Refresh Rate:** Live OpenGL 3.3 skinning, smooth spring-driven head/tail physics, pose blending, and die-cut sticker outlines synced to DWM.
+- **Low-Lag Mode (`Shading` toggle):** Enabled by default (`ON`) for soft cel-shading and floor shadows. Turn `Shading` **OFF** in Behaviour or the tray menu to skip shadow/blur passes and cut GPU load dramatically while keeping crisp outlines and full refresh rate.
+- **Reliable `Ctrl+Alt+M` Hotkey:** Instant hide/summon toggle with automatic zero-hook fallback when other apps (such as NVIDIA Overlay or Discord) claim the global shortcut.
+- **Interactive Toys & Voices:** Yarn ball (pick up & throw), wind-up mouse, butterfly, cardboard box, and cushion; auto-mutes and hides during full-screen games/video.
+- **100% Offline & Private:** Zero telemetry, zero network requests, never records keystrokes.
+- **Settings Migration:** Stored in `%APPDATA%\TheThingCursor\settings.ini` (auto-migrates from earlier `MeowCursor` / `MeowCursorGreen` folders).
 
 ---
 
-## วิธีใช้งาน & ข้อจำกัด
+## Build & Test (Windows)
 
-- ไฟล์ `dist/TheThingCursor.exe` ยังไม่มีลายเซ็นดิจิทัล Windows SmartScreen อาจเตือนเมื่อเปิดครั้งแรก
-- การตั้งค่าถูกเก็บไว้ใน `%APPDATA%\TheThingCursor\settings.ini` (และนำเข้าค่าเดิมจากรุ่น `MeowCursor` / `MeowCursorGreen` ให้อัตโนมัติ)
-- ต้องใช้การ์ดจอที่รองรับ **OpenGL 3.3** ขึ้นไป
-- ตัวละครไม่ตอบสนองต่อคลิกบนหน้าต่างที่เปิดแบบ Run as administrator (ข้อจำกัดด้านความปลอดภัยของ Windows)
-- เกมแบบ Exclusive Fullscreen จะไม่แสดงตัวละคร (ค่าเริ่มต้นจะซ่อนให้เองเมื่อเข้าโหมดเต็มจอ)
-- หากจุดเลเซอร์ค้างหลังปิดโปรแกรมแบบไม่ปกติ ให้รัน `TheThingCursor.exe --restore-pointer`
-
----
-
-## สำหรับนักพัฒนา (Build & Test)
-
-พัฒนาด้วย C# 5 บน .NET Framework 4.8 คอมไพล์ได้ทันทีด้วย `csc.exe` ที่มากับ Windows โดยไม่ต้องติดตั้ง SDK หรือ NuGet เพิ่ม:
+Pure C# 5 on **.NET Framework 4.8** — compiles directly with Windows' built-in `csc.exe` (zero SDKs or NuGet packages required):
 
 ```powershell
-# คอมไพล์ dist\TheThingCursor.exe
+# Private build (all 11 characters including Cat) -> dist\TheThingCursor.exe
 .\build.ps1
 
-# คอมไพล์และรันชุดทดสอบอัตโนมัติ (พฤติกรรม, ความลื่น 100 Hz, ทุกตัวละคร, Ditto 10 ร่าง, โหมด Shading)
-.\build.ps1 -Test
+# Public fan-made build (no cat3d.bin; defaults to Usagi • Link; Cat tile links to catcursor.space)
+# -> dist\public\TheThingCursor.exe
+.\build.ps1 -Public
 
-# คอมไพล์เครื่องมือเสริม (Tools.exe, LiveCheck.exe)
+# Run automated test suite (behaviour, 100 Hz smoothness, all characters, Ditto transforms, Shading)
+.\build.ps1 -Test
+.\build.ps1 -Public -Test
+
+# Build helper tools (Tools.exe, LiveCheck.exe)
 .\build.ps1 -Tools
 ```
 
-| เส้นทาง | หน้าที่ |
-| --- | --- |
-| `src/Brain.cs` | สมองและพฤติกรรมตัวละคร (ไม่ผูกติด Windows API) |
-| `src/Motion.cs` | การผสมท่าทาง (pose blending), สปริงหัวและหาง, จังหวะก้าวตามความเร็ว |
-| `src/Live.cs` | ตัวเรนเดอร์ OpenGL 3.3 (สไตล์สติกเกอร์, เส้นขอบ, โหมด Shading ON/OFF, หน้า Ditto) |
-| `src/Overlay.cs` | หน้าต่างโปร่งใส click-through, Raw Input และ loop ตามรีเฟรชเรตจอ |
-| `src/MainWindow.xaml` / `.cs` | หน้าต่างตั้งค่า (เลือก 11 ตัวละคร, แปลงร่าง Ditto, สวิตช์ Shading, ดูตัวอย่างท่า) |
-| `src/Toys.cs`, `src/Voice.cs`, `src/Fx.cs` | ของเล่น ระบบเสียง และเอฟเฟกต์ประกอบ |
-| `src/Pointer.cs` | จุดเลเซอร์และตัวกู้คืนเคอร์เซอร์อัตโนมัติ |
-| `art/` | สคริปต์สร้างโมเดลและไฟล์ `.blend` ต้นฉบับ (รันด้วย `blender -b --factory-startup -P ...`) |
-| `assets/` | โมเดล 3D (`*3d.bin`), เสียง (`voice.bin`, `momonga-iyada.wav`) และไอคอนแอป (`app.ico`) |
-| `tests/` | ชุดทดสอบ C# (`Tests.cs`, `Tools.cs`, `LiveCheck.cs`) และสคริปต์ตรวจโมเดล Python (`check_*.py`) |
+---
 
-### สิทธิ์และขอบเขตการใช้งาน
-โปรเจกต์นี้มีตัวละครและเสียงพากย์สไตล์แฟนเมด (Pokémon, Chiikawa, Crayon Shin-chan, Zelda) เหมาะสำหรับใช้งานส่วนตัวใน **Private Repository** เท่านั้น
+## Project Structure
+
+| Path | Description |
+| --- | --- |
+| `src/Brain.cs` | Autonomous behaviour state machine (pure logic, no Windows API calls) |
+| `src/Motion.cs` | Continuous pose blending, stride matching, spring head/tail physics |
+| `src/Live.cs` | OpenGL 3.3 sticker renderer, `Shading` ON/OFF shaders, raycast 3D Ditto face |
+| `src/Overlay.cs` | Click-through layered desktop windows, Raw Input, DWM frame loop, `Ctrl+Alt+M` |
+| `src/MainWindow.xaml` / `.cs` | WPF settings UI, character/Ditto picker, Shading switch, Ko-fi & Cat Cursor tribute |
+| `src/Program.cs`, `src/Settings.cs` | Single-instance launcher, tray menu, `PUBLIC_RELEASE` config & INI persistence |
+| `src/Toys.cs`, `src/Voice.cs`, `src/Fx.cs`, `src/Pointer.cs` | Toys, embedded audio playback, particle effects & red laser pointer |
+| `web/` | Zero-dependency static WebGL2 Bento showcase (deploy directly to Cloudflare Pages) |
+| `art/` | Blender `.blend` models & Python build/export scripts |
+| `assets/` | Compressed `CAT3` 3D models (`*3d.bin`), sound banks (`voice.bin`, `momonga-iyada.wav`) & Usagi • Link icon (`app.ico`) |
+| `tests/` | Automated C# tests (`Tests.cs`, `Tools.cs`, `LiveCheck.cs`) & Python model checks (`check_*.py`) |
+
+---
+
+## Web Playground (`web/`)
+
+A self-contained static site porting the exact `CAT3` shader & motion engine to **WebGL2** (zero external JS libraries):
+
+```powershell
+# Preview locally
+python -m http.server 8765 --directory web
+```
+
+Edit `web/config.js` to set `downloadUrl` (e.g., `TheThingCursor-Windows.zip`) and `coffeeUrl`, then deploy `web/` directly to Cloudflare Pages.
+
+---
+
+## Notice
+
+This is a non-commercial fan-made project kept in a **private repository**. Please support the original creator of Cat Cursor at [catcursor.space](https://www.catcursor.space/).
